@@ -7,7 +7,7 @@
   "devtools_page": "devtools.html",
   "host_permissions": ["<all_urls>"],
   "action": {
-    "default_title": "API Recorder",
+    "default_title": "Apifort API Recorder",
     "default_icon": "icon.png"
   },
   "icons": {

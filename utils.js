@@ -30,12 +30,32 @@ function generatePostmanCollection(requests) {
       if (seen.has(dedupKey)) return;
       seen.add(dedupKey);
 
-      const cleanedHeaders = (req.headers || [])
-        .filter(h =>
-          !h.name.startsWith(":") &&
-          h.name.toLowerCase() !== "accept-encoding"
-        )
-        .map(h => ({ key: h.name, value: h.value }));
+      const headerMap = new Map();
+
+      (req.headers || []).forEach(h => {
+        const key = h.name.toLowerCase();
+        if (
+          !key.startsWith(":") &&
+          key !== "accept-encoding"
+        ) {
+          headerMap.set(key, h.value);
+        }
+      });
+
+      // Authorization ekle (yoksa)
+      if (!headerMap.has("authorization")) {
+        headerMap.set("authorization", "Bearer <token>");
+      }
+
+      // Content-Type zorunluysa postData'dan al, yoksa default ata
+      if (!headerMap.has("content-type") && req.method !== "GET") {
+        const mime = req.postData?.mimeType || req.request?.postData?.mimeType;
+        headerMap.set("content-type", mime || "application/json");
+      }
+
+      const cleanedHeaders = Array.from(headerMap.entries()).map(
+        ([key, value]) => ({ key, value })
+      );
 
       const hasAuth = cleanedHeaders.some(h => h.key.toLowerCase() === 'authorization');
       if (!hasAuth) {
