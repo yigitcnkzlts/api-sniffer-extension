@@ -1,5 +1,14 @@
 const requests = [];
 
+function isDuplicateRequest(newReq) {
+  return requests.some(
+    (req) =>
+      req.method === newReq.method &&
+      req.url === newReq.url &&
+      req.body === newReq.body
+  );
+}
+
 chrome.devtools.network.onRequestFinished.addListener((req) => {
   if (!req || !req.request || !req.request.method) return;
 
@@ -14,6 +23,10 @@ chrome.devtools.network.onRequestFinished.addListener((req) => {
   const headers = req.request.headers || [];
 
   const entry = { method, url, body, headers };
+
+  // ❗ Aynı method + url + body varsa tekrar ekleme
+  if (isDuplicateRequest(entry)) return;
+
   requests.push(entry);
 
   const li = document.createElement("li");

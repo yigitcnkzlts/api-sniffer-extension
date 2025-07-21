@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "API Sniffer DevTools Extension",
+  "name": "Apifort API Recorder",
   "version": "1.0",
-  "description": "Capture GET/POST/PUT/DELETE requests using DevTools",
+  "description": "Capture API requests using DevTools",
   "permissions": ["storage", "downloads"],
   "devtools_page": "devtools.html",
   "host_permissions": ["<all_urls>"],
   "action": {
-    "default_title": "API Sniffer",
+    "default_title": "API Recorder",
     "default_icon": "icon.png"
   },
   "icons": {
