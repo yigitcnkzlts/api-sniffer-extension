@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "API Sniffer DevTools Extension",
+  "version": "1.0",
+  "description": "Capture GET/POST/PUT/DELETE requests using DevTools",
+  "permissions": ["storage", "downloads"],
+  "devtools_page": "devtools.html",
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "API Sniffer",
+    "default_icon": "icon.png"
+  },
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  }
+}
