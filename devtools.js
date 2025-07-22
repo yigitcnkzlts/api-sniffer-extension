@@ -1,8 +1,8 @@
 chrome.devtools.panels.create(
-  "API Sniffer",
+  "Apifort API Recorder",
   "",
   "panel.html",
   function(panel) {
-    console.log("API Sniffer panel created.");
+    console.log("API Recorder panel created.");
   }
 );

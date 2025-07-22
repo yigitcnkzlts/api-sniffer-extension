@@ -1,49 +1,3 @@
-// function generatePostmanCollection(requests) {
-//   return {
-//     info: {
-//       name: "Captured Requests",
-//       schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-//     },
-//     item: requests.map((req) => {
-//       const urlObj = new URL(req.url);
-//       const baseUrl = urlObj.origin; // includes protocol (https://...)
-//       const endpoint = urlObj.pathname + urlObj.search;
-
-//       const cleanedHeaders = (req.headers || [])
-//         .filter(h => !h.name.startsWith(':') &&
-//           h.name.toLowerCase() !== "accept-encoding")
-//         .map(h => ({ key: h.name, value: h.value }));
-
-//       // Default Authorization ekle (eğer yoksa)
-//       const hasAuth = cleanedHeaders.some(h => h.key.toLowerCase() === 'authorization');
-//       if (!hasAuth) {
-//         cleanedHeaders.push({ key: 'Authorization', value: 'Bearer <token>' });
-//       }
-
-//       return {
-//         name: `${req.method} ${endpoint}`,
-//         request: {
-//           method: req.method,
-//           header: cleanedHeaders,
-//           url: {
-//             raw: req.url,
-//             protocol: urlObj.protocol.replace(':', ''),
-//             host: urlObj.hostname.split('.'),
-//             port: urlObj.port || undefined,
-//             path: endpoint.split('/').filter(Boolean)
-//           },
-//           body: req.body
-//             ? {
-//               mode: "raw",
-//               raw: req.body
-//             }
-//             : undefined
-//         }
-//       };
-//     })
-//   };
-// }
-
 function generatePostmanCollection(requests) {
   const collection = {
     info: {
@@ -53,48 +7,87 @@ function generatePostmanCollection(requests) {
     item: [],
   };
 
-  const ignoredPrefixes = [
-    "/assets", "/static", "/images", "/fonts",
-    "/favicon", "/js", "/css", "/_next"
-  ];
+  const seen = new Set();
 
   requests.forEach((req) => {
     try {
       const urlObj = new URL(req.url);
       const pathname = urlObj.pathname;
+      const url = req.url;
 
-      // Asset isteklerini dışla
-      if (ignoredPrefixes.some(prefix => pathname.startsWith(prefix))) return;
+      // Assets veya dosya uzantılarına göre filtreleme
+      const isIgnored =
+        url.includes("/assets/") ||
+        url.endsWith(".js") ||
+        url.endsWith(".css") ||
+        url.endsWith(".svg") ||
+        url.endsWith(".ico") ||
+        url.endsWith(".html");
 
-      const cleanedHeaders = (req.headers || [])
-        .filter(h =>
-          !h.name.startsWith(":") &&
-          h.name.toLowerCase() !== "accept-encoding"
-        )
-        .map(h => ({ key: h.name, value: h.value }));
+      if (isIgnored) return;
+
+      const dedupKey = `${req.method}_${urlObj.origin}${pathname}`;
+      if (seen.has(dedupKey)) return;
+      seen.add(dedupKey);
+
+      const headerMap = new Map();
+
+      (req.headers || []).forEach(h => {
+        const key = h.name.toLowerCase();
+        if (
+          !key.startsWith(":") &&
+          key !== "accept-encoding"
+        ) {
+          headerMap.set(key, h.value);
+        }
+      });
 
       // Authorization ekle (yoksa)
+      if (!headerMap.has("authorization")) {
+        headerMap.set("authorization", "Bearer <token>");
+      }
+
+      // Content-Type zorunluysa postData'dan al, yoksa default ata
+      if (!headerMap.has("content-type") && req.method !== "GET") {
+        const mime = req.postData?.mimeType || req.request?.postData?.mimeType;
+        headerMap.set("content-type", mime || "application/json");
+      }
+
+      const cleanedHeaders = Array.from(headerMap.entries()).map(
+        ([key, value]) => ({ key, value })
+      );
+
       const hasAuth = cleanedHeaders.some(h => h.key.toLowerCase() === 'authorization');
       if (!hasAuth) {
         cleanedHeaders.push({ key: 'Authorization', value: 'Bearer <token>' });
       }
+
+      const hasContentType = cleanedHeaders.some(h => h.key.toLowerCase() === 'content-type');
+      if (req.body && !hasContentType) {
+        cleanedHeaders.push({ key: 'Content-Type', value: 'application/json' });
+      }
+
+      const queryParams = Array.from(urlObj.searchParams).map(([key, value]) => ({
+        key,
+        value
+      }));
+
+      const urlSection = {
+        raw: req.url,
+        protocol: urlObj.protocol.replace(':', ''),
+        host: urlObj.hostname.split('.'),
+        path: pathname.split('/').filter(Boolean),
+      };
+
+      if (urlObj.port) urlSection.port = urlObj.port;
+      if (queryParams.length > 0) urlSection.query = queryParams;
 
       collection.item.push({
         name: `${req.method} ${pathname}`,
         request: {
           method: req.method,
           header: cleanedHeaders,
-          url: {
-            raw: req.url,
-            protocol: urlObj.protocol.replace(':', ''),
-            host: urlObj.hostname.split('.'),
-            port: urlObj.port || undefined,
-            path: pathname.split('/').filter(Boolean),
-            query: Array.from(urlObj.searchParams).map(([key, value]) => ({
-              key,
-              value
-            }))
-          },
+          url: urlSection,
           ...(req.body
             ? {
                 body: {
@@ -105,7 +98,6 @@ function generatePostmanCollection(requests) {
             : {})
         }
       });
-
     } catch (e) {
       console.warn("Skipping malformed request:", req.url);
     }
