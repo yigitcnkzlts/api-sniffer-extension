@@ -1,26 +1,87 @@
 <!DOCTYPE html>
 <html>
+
 <head>
+  <meta charset="UTF-8">
   <title>Apifort API Recorder</title>
+  <link href="./output.css" rel="stylesheet">
   <style>
-    body { font-family: sans-serif; width: 700px; padding: 10px; }
-    button { margin: 5px 0; padding: 8px 15px; cursor: pointer; }
-    #requestsList { max-height: 300px; overflow-y: auto; border: 1px solid #eee; padding: 5px; margin-top: 10px; }
-    .request-item { border-bottom: 1px dashed #ddd; padding: 8px 0; position: relative; } /* Position relative for delete button */
-    .request-item:last-child { border-bottom: none; }
-    .request-header-toggle, .payload-toggle { cursor: pointer; color: blue; text-decoration: underline; }
-    .request-headers, .payload-content { margin-top: 5px; padding-left: 15px; font-size: 0.9em; display: none; }
-    .request-headers p { margin: 2px 0; }
-    .method-url { font-weight: bold; }
-    .payload-content { white-space: pre-wrap; word-break: break-all; background-color: #f9f9f9; padding: 5px; border-radius: 3px;}
+    body {
+      font-family: sans-serif;
+      width: 800px;
+      padding: 10px;
+    }
+
+    .logo {
+      width: 70px;
+    }
+
+    button {
+      margin: 5px 0;
+      padding: 8px 15px;
+      cursor: pointer;
+    }
+
+    #requestsList {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid #eee;
+      padding: 5px;
+      margin-top: 10px;
+    }
+
+    .request-item {
+      border-bottom: 1px dashed #ddd;
+      padding: 8px 0;
+      position: relative;
+    }
+
+    /* Position relative for delete button */
+    .request-item:last-child {
+      border-bottom: none;
+    }
+
+    .request-header-toggle,
+    .payload-toggle {
+      cursor: pointer;
+      color: blue;
+      text-decoration: underline;
+    }
+
+    .request-headers,
+    .payload-content {
+      margin-top: 5px;
+      padding-left: 15px;
+      font-size: 0.9em;
+      display: none;
+    }
+
+    .request-headers p {
+      margin: 2px 0;
+    }
+
+    .method-url {
+      font-weight: bold;
+    }
+
+    .payload-content {
+      white-space: pre-wrap;
+      word-break: break-all;
+      background-color: #f9f9f9;
+      padding: 5px;
+      border-radius: 3px;
+    }
+
     .delete-button {
       position: absolute;
       top: 5px;
       right: 5px;
-      background-color: #dc3545; /* Kırmızı renk */
+      background-color: #dc3545;
+      /* Kırmızı renk */
       color: white;
       border: none;
-      border-radius: 50%; /* Yuvarlak buton */
+      border-radius: 50%;
+      /* Yuvarlak buton */
       width: 20px;
       height: 20px;
       font-size: 14px;
@@ -31,30 +92,64 @@
       align-items: center;
       padding: 0;
     }
+
     .delete-button:hover {
       background-color: #c82333;
     }
+
     .top-header {
       display: flex;
       align-items: center;
       margin-bottom: 10px;
     }
+
     .top-header img {
       margin-right: 15px;
       height: 50px;
     }
+
+    .text-right {
+      text-align: right;
+    }
   </style>
 </head>
-<body>
-  <div class="top-header">
-    <img src="./icon.png" alt="Apifort API Recorder" />
-    <h2>Apifort API Recorder</h2>
+
+<body class="bg-gray-100 p-4 flex flex-col items-center">
+  <div class="flex items-center">
+    <div class="mb-6 flex flex-col items-center mr-3">
+      <img src="./logo.png" alt="Apifort API Recorder" class="logo">
+    </div>
+    <div class="mb-6 flex flex-col">
+      <h2 class="text-xl font-semibold mt-1 text-blue-700">APIFORT API Recorder</h2>
+      <p class="text-sm text-gray-60 text-right">v1.0</p>
+    </div>
   </div>
-  <button id="exportButton">Export to Postman Collection</button>
-  <button id="clearButton">Clear All Requests</button>
-  <div id="requestsList">
-    <p>No requests captured yet.</p>
+
+  <div class="flex w-full max-w-md">
+    <button id="exportButton"
+      class="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
+      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
+        class="w-5 h-5 inline-block mr-2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l5.25 7.5M5.25 7.5l-1.5-1.5" />
+      </svg> -->
+      Export to Postman
+    </button>
+    <button id="clearButton"
+      class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
+      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
+        class="w-5 h-5 inline-block mr-2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.932 3.374h14.066c1.716 0 2.799-1.874 1.932-3.376l-4.536-8.25A2.153 2.153 0 0011.536 3.75H12.464a2.153 2.153 0 00-1.068.75L3.303 16.124z" />
+      </svg> -->
+      Clear Captured Requests
+    </button>
   </div>
-  <script src="popup.js"></script>
+
+  <div id="requestsList" class="mt-6 w-full max-w-xl bg-white rounded-md shadow overflow-hidden">
+    <p class="text-gray-500 text-sm italic">No requests captured yet.</p>
+  </div>
+  <script src="./popup.js"></script>
 </body>
+
 </html>
