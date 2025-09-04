@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   const exportButton = document.getElementById('exportButton');
+  const exportSwaggerButton = document.getElementById('exportSwaggerButton');
   const clearButton = document.getElementById('clearButton');
   const requestsList = document.getElementById('requestsList');
 
@@ -113,6 +114,124 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Swagger koleksiyon olusturma fonksiyonu
+  function createSwaggerJson(requests) {
+    const paths = {};
+
+    requests.forEach(req => {
+      // URL'den path'i çıkar
+      const urlObj = new URL(req.url);
+      const path = urlObj.pathname;
+      const method = req.method.toLowerCase(); // Metod ismini küçük harfe çevir (get, post vb.)
+
+      // Eğer o path daha önce yoksa, yeni bir obje oluştur
+      if (!paths[path]) {
+        paths[path] = {};
+      }
+
+      // O path altında o metot için bir obje oluştur
+      paths[path][method] = {
+        tags: [path.split('/')[1]], // URL'nin ilk bölümünü tag olarak kullan
+        parameters: [],
+        requestBody: {},
+        responses: {}
+      };
+
+      const currentPath = paths[path][method];
+
+      // Headers'ı parametre olarak ekle
+      if (Object.keys(req.headers).length > 0) {
+        Object.keys(req.headers).forEach(headerKey => {
+          currentPath.parameters.push({
+            name: headerKey,
+            in: "header",
+            schema: {
+              type: "string",
+              default: req.headers[headerKey]
+            }
+          });
+        });
+      }
+
+      // Query parametrelerini ekle
+      if (Object.keys(req.queryParams).length > 0) {
+        Object.keys(req.queryParams).forEach(paramKey => {
+          currentPath.parameters.push({
+            name: paramKey,
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              default: req.queryParams[paramKey]
+            }
+          });
+        });
+      }
+
+      // Request body'yi ekle
+      if (req.postData) {
+        let exampleData = {};
+        let schemaType = "object";
+
+        try {
+          exampleData = JSON.parse(req.postData);
+        } catch (e) {
+          exampleData = req.postData;
+          schemaType = "string";
+        }
+
+        currentPath.requestBody = {
+          content: {
+            "application/json": {
+              example: exampleData,
+              schema: {
+                type: schemaType,
+                default: ""
+              }
+            }
+          }
+        };
+      }
+
+      // Response'u ekle (Basit bir 200/404 cevabı olarak)
+      currentPath.responses = {
+        "200": {
+          description: "Successful operation",
+          content: {
+            "application/json": {
+              example: "No response body captured by extension", // Response body'yi dinlemediğimiz için placeholder
+              schema: {
+                type: "object",
+                default: ""
+              }
+            }
+          }
+        }
+      };
+    });
+
+    const swaggerJson = {
+      openapi: "3.0.1",
+      info: {
+        title: "Captured API Documentation",
+        version: "1.0.0"
+      },
+      servers: [{ url: "/", description: "Base URL" }],
+      paths: paths,
+      components: {
+        securitySchemes: {
+          Authorization: {
+            type: "http",
+            scheme: "bearer",
+            bearerFormat: "JWT"
+          }
+        }
+      }
+    };
+
+    return swaggerJson;
+  }
+
   // Postman koleksiyonunu oluşturma fonksiyonu
   function createPostmanCollection(requests) {
     const collection = {
@@ -208,7 +327,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Export düğmesine tıklama olayı
+  // Export (Swagger) düğmesine tıklama olayı
+  exportSwaggerButton.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
+      if (response && response.requests && response.requests.length > 0) {
+        const swaggerCollection = createSwaggerJson(response.requests);
+        const jsonString = JSON.stringify(swaggerCollection, null, 2);
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        chrome.downloads.download({
+          url: url,
+          filename: 'network_traffic_swagger_collection.json',
+          saveAs: true
+        });
+      } else {
+        alert('No requests to export!');
+      }
+    });
+  });
+
+  // Export (Postman) düğmesine tıklama olayı
   exportButton.addEventListener('click', () => {
     chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
       if (response && response.requests && response.requests.length > 0) {
