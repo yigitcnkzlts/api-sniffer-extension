@@ -3,10 +3,24 @@ let capturedRequests = [];
 // Filtreleme için regex deseni ve dosya uzantıları listesi
 const EXCLUDED_EXTENSIONS = ['.css', '.js', '.json', '.svg', '.ico'];
 const EXCLUDED_PATH_SEGMENTS = ['/assets/', '/images/']; // URL içinde aranacak klasörler
+const EXCLUDED_HOSTS = ['analytics.google.com', 'www.google-analytics.com'];
 
 // Yardımcı fonksiyon: Bir URL'nin dışlanması gerekip gerekmediğini kontrol eder
 function shouldExcludeUrl(url) {
   const urlLower = url.toLowerCase();
+
+  // Yeni eklenen: Google Analytics host kontrolü
+  try {
+    const urlObj = new URL(urlLower);
+    if (EXCLUDED_HOSTS.includes(urlObj.hostname)) {
+      return true;
+    }
+  } catch (e) {
+    // Geçersiz bir URL olması durumunda hata vermemesi için
+    console.error("Invalid URL:", url, e);
+    return true; // Geçersiz URL'leri de dışla
+  }
+
   for (const ext of EXCLUDED_EXTENSIONS) {
     if (urlLower.endsWith(ext)) {
       return true;
