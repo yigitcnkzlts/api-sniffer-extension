@@ -4,7 +4,6 @@
   "version": "1.0",
   "description": "Aktif sekmedeki fetch/XHR isteklerini dinler ve Postman koleksiyonu olarak dışa aktarır.",
   "permissions": [
-    "activeTab",
     "webRequest",
     "downloads"
   ],
