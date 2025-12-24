@@ -80,6 +80,52 @@ document.addEventListener('DOMContentLoaded', () => {
     apiHeaderTitle.textContent = host;
   }
 
+  const toast = document.getElementById('toast');
+  let toastTimeoutId = null;
+
+  function showToast(message) {
+    if (!toast) {
+      return;
+    }
+
+    toast.textContent = message;
+    toast.classList.add('is-visible');
+
+    if (toastTimeoutId) {
+      clearTimeout(toastTimeoutId);
+    }
+
+    toastTimeoutId = setTimeout(() => {
+      toast.classList.remove('is-visible');
+    }, 1500);
+  }
+
+  function copyHostToClipboard(host) {
+    if (!host) {
+      return;
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(host)
+        .then(() => {
+          showToast('Host copied');
+        })
+        .catch(() => {});
+      return;
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = host;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'absolute';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textarea);
+    showToast('Host copied');
+  }
+
   function buildRequestItem(req, index) {
     const requestItem = document.createElement('div');
     requestItem.className = 'request-item';
@@ -230,16 +276,57 @@ document.addEventListener('DOMContentLoaded', () => {
     Array.from(hostMap.entries())
       .sort((a, b) => b[1] - a[1])
       .forEach(([host, count]) => {
-        const hostButton = document.createElement('button');
-        hostButton.type = 'button';
-        hostButton.className = 'host-item';
-        hostButton.dataset.host = host;
-        hostButton.innerHTML = `<span class="host-name">${host}</span><span class="host-count">${count}</span>`;
-        hostButton.addEventListener('click', () => {
+        const hostItem = document.createElement('div');
+        hostItem.className = 'host-item';
+        hostItem.dataset.host = host;
+        hostItem.tabIndex = 0;
+
+        const hostLeft = document.createElement('div');
+        hostLeft.className = 'host-left';
+
+        const hostCopy = document.createElement('button');
+        hostCopy.type = 'button';
+        hostCopy.className = 'host-copy';
+        hostCopy.title = 'Copy host (Ctrl+C)';
+        hostCopy.setAttribute('aria-label', 'Copy host');
+        hostCopy.innerHTML = '<i class="fa-solid fa-copy" aria-hidden="true"></i>';
+        hostCopy.addEventListener('click', (event) => {
+          event.stopPropagation();
+          copyHostToClipboard(host);
+        });
+
+        const hostName = document.createElement('span');
+        hostName.className = 'host-name';
+        hostName.textContent = host;
+
+        hostLeft.appendChild(hostCopy);
+        hostLeft.appendChild(hostName);
+
+        const hostCount = document.createElement('span');
+        hostCount.className = 'host-count';
+        hostCount.textContent = count;
+
+        hostItem.appendChild(hostLeft);
+        hostItem.appendChild(hostCount);
+
+        hostItem.addEventListener('click', () => {
           selectedHost = host;
           displayRequests();
         });
-        hostList.appendChild(hostButton);
+
+        hostItem.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            selectedHost = host;
+            displayRequests();
+          }
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+            event.preventDefault();
+            copyHostToClipboard(host);
+          }
+        });
+
+        hostList.appendChild(hostItem);
       });
   }
 
@@ -509,6 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
           filename: 'apifort_network_traffic_swagger_collection.json',
           saveAs: true
         });
+        showToast('Swagger export started');
       } else {
         alert('No requests to export!');
       }
@@ -527,6 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
           filename: 'apifort_network_traffic_postman_collection.json',
           saveAs: true
         });
+        showToast('Postman export started');
       } else {
         alert('No requests to export!');
       }

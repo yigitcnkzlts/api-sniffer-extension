@@ -227,6 +227,41 @@ body {
   color: inherit;
 }
 
+.host-item:focus-visible {
+  outline: 2px solid rgba(23, 65, 255, 0.35);
+  outline-offset: 2px;
+}
+
+.host-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.host-copy {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--primary-dark);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.host-copy:hover {
+  background: #eef3ff;
+}
+
+.host-copy i {
+  font-size: 12px;
+  line-height: 1;
+}
+
 .host-name {
   font-size: 13px;
   font-weight: 600;
@@ -357,6 +392,8 @@ body {
   font-size: 11px;
   color: #2b3a55;
   display: none;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .request-headers.is-open,
@@ -408,4 +445,26 @@ body {
   border: 1px dashed var(--border);
   border-radius: 14px;
   background: #f8fbff;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%) translateY(10px);
+  background: #0b1d45;
+  color: #ffffff;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  box-shadow: 0 10px 25px rgba(11, 29, 69, 0.2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 1000;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }
