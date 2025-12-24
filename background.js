@@ -161,6 +161,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: false, error: "Invalid index" });
       // console.error("Attempted to delete request with invalid index:", indexToDelete);
     }
+  } else if (message.action === "deleteHost") {
+    const hostToDelete = message.host;
+    if (!hostToDelete) {
+      sendResponse({ success: false, error: "Missing host" });
+      return;
+    }
+    capturedRequests = capturedRequests.filter((req) => {
+      try {
+        return new URL(req.url).host !== hostToDelete;
+      } catch (e) {
+        return true;
+      }
+    });
+    sendResponse({ success: true });
+    notifyRequestsUpdated();
   }
 });
 

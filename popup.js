@@ -383,6 +383,26 @@ document.addEventListener('DOMContentLoaded', () => {
         hostItem.appendChild(hostLeft);
         hostItem.appendChild(hostActions);
 
+        const hostDelete = document.createElement('button');
+        hostDelete.type = 'button';
+        hostDelete.className = 'host-delete';
+        hostDelete.title = 'Remove this host';
+        hostDelete.setAttribute('aria-label', 'Remove this host');
+        hostDelete.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        hostDelete.addEventListener('click', (event) => {
+          event.stopPropagation();
+          chrome.runtime.sendMessage({ action: "deleteHost", host }, (res) => {
+            if (res && res.success) {
+              showToast('Host removed');
+              displayRequests();
+            } else {
+              showToast('Failed to remove host');
+            }
+          });
+        });
+
+        hostItem.appendChild(hostDelete);
+
         hostItem.addEventListener('click', () => {
           selectedHost = host;
           displayRequests();

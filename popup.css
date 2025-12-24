@@ -196,6 +196,7 @@ body {
   max-height: 63vh;
   overflow-y: auto;
   padding-right: 4px;
+  padding-top: 8px;
 }
 
 .back-button {
@@ -226,6 +227,7 @@ body {
   font: inherit;
   color: inherit;
   gap: 10px;
+  position: relative;
 }
 
 .host-item:focus-visible {
@@ -314,6 +316,31 @@ body {
   width: 16px;
   height: 16px;
   display: block;
+}
+
+.host-delete {
+  position: absolute;
+  top: -8px;
+  right: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #f1c0c4;
+  background: #ffffff;
+  color: #b8232e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.host-delete:hover {
+  background: #ffecee;
+}
+
+.host-delete i {
+  font-size: 10px;
+  line-height: 1;
 }
 
 .request-item {
@@ -448,8 +475,8 @@ body {
 
 .delete-button {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: -8px;
+  right: -5px;
   background: #ffffff;
   border: 1px solid #f1c0c4;
   color: #b8232e;
