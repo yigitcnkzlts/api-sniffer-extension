@@ -401,7 +401,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const url = URL.createObjectURL(blob);
         chrome.downloads.download({
           url: url,
-          filename: 'network_traffic_swagger_collection.json',
+          filename: 'apifort_network_traffic_swagger_collection.json',
           saveAs: true
         });
       } else {
@@ -419,7 +419,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const url = URL.createObjectURL(blob);
         chrome.downloads.download({
           url: url,
-          filename: 'network_traffic_postman_collection.json',
+          filename: 'apifort_network_traffic_postman_collection.json',
           saveAs: true
         });
       } else {
