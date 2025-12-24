@@ -225,6 +225,7 @@ body {
   cursor: pointer;
   font: inherit;
   color: inherit;
+  gap: 10px;
 }
 
 .host-item:focus-visible {
@@ -279,6 +280,40 @@ body {
   background: #eef3ff;
   border-radius: 999px;
   padding: 4px 10px;
+}
+
+.host-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.host-export {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--primary-dark);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.host-export:hover {
+  background: #eef3ff;
+}
+
+.host-export i {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.host-export img {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .request-item {

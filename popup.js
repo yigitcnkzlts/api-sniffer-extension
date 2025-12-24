@@ -65,6 +65,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function sanitizeFilename(value) {
+    return String(value || 'host').replace(/[^a-z0-9._-]/gi, '_');
+  }
+
   function showHostView() {
     hostHeader.classList.remove('is-hidden');
     hostList.classList.remove('is-hidden');
@@ -258,6 +262,46 @@ document.addEventListener('DOMContentLoaded', () => {
     return requestItem;
   }
 
+  function exportHostSwagger(host, requests) {
+    const hostRequests = requests.filter((req) => getRequestHost(req) === host);
+    if (hostRequests.length === 0) {
+      showToast('No requests for this host');
+      return;
+    }
+
+    const swaggerCollection = createSwaggerJson(hostRequests);
+    const jsonString = JSON.stringify(swaggerCollection, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const safeHost = sanitizeFilename(host);
+    chrome.downloads.download({
+      url: url,
+      filename: `apifort_${safeHost}_swagger_collection.json`,
+      saveAs: true
+    });
+    showToast('Swagger export started');
+  }
+
+  function exportHostPostman(host, requests) {
+    const hostRequests = requests.filter((req) => getRequestHost(req) === host);
+    if (hostRequests.length === 0) {
+      showToast('No requests for this host');
+      return;
+    }
+
+    const postmanCollection = createPostmanCollection(hostRequests);
+    const jsonString = JSON.stringify(postmanCollection, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const safeHost = sanitizeFilename(host);
+    chrome.downloads.download({
+      url: url,
+      filename: `apifort_${safeHost}_postman_collection.json`,
+      saveAs: true
+    });
+    showToast('Postman export started');
+  }
+
   function renderHostList(requests) {
     hostList.innerHTML = '';
 
@@ -287,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const hostCopy = document.createElement('button');
         hostCopy.type = 'button';
         hostCopy.className = 'host-copy';
-        hostCopy.title = 'Copy host (Ctrl+C)';
+        hostCopy.title = 'Copy host';
         hostCopy.setAttribute('aria-label', 'Copy host');
         hostCopy.innerHTML = '<i class="fa-solid fa-copy" aria-hidden="true"></i>';
         hostCopy.addEventListener('click', (event) => {
@@ -298,16 +342,46 @@ document.addEventListener('DOMContentLoaded', () => {
         const hostName = document.createElement('span');
         hostName.className = 'host-name';
         hostName.textContent = host;
+        hostName.title = host;
 
         hostLeft.appendChild(hostCopy);
         hostLeft.appendChild(hostName);
+
+        const hostActions = document.createElement('div');
+        hostActions.className = 'host-actions';
+
+        const postmanButton = document.createElement('button');
+        postmanButton.type = 'button';
+        postmanButton.className = 'host-export';
+        postmanButton.title = 'Export Postman for this host';
+        postmanButton.setAttribute('aria-label', 'Export Postman for this host');
+        postmanButton.innerHTML = '<img src="./postman-icon.webp" alt="Postman">';
+        postmanButton.addEventListener('click', (event) => {
+          event.stopPropagation();
+          exportHostPostman(host, requests);
+        });
+
+        const swaggerButton = document.createElement('button');
+        swaggerButton.type = 'button';
+        swaggerButton.className = 'host-export';
+        swaggerButton.title = 'Export Swagger for this host';
+        swaggerButton.setAttribute('aria-label', 'Export Swagger for this host');
+        swaggerButton.innerHTML = '<img src="./swagger-api-icon.webp" alt="Swagger">';
+        swaggerButton.addEventListener('click', (event) => {
+          event.stopPropagation();
+          exportHostSwagger(host, requests);
+        });
 
         const hostCount = document.createElement('span');
         hostCount.className = 'host-count';
         hostCount.textContent = count;
 
+        hostActions.appendChild(postmanButton);
+        hostActions.appendChild(swaggerButton);
+        hostActions.appendChild(hostCount);
+
         hostItem.appendChild(hostLeft);
-        hostItem.appendChild(hostCount);
+        hostItem.appendChild(hostActions);
 
         hostItem.addEventListener('click', () => {
           selectedHost = host;
