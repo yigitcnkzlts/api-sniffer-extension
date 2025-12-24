@@ -6,6 +6,16 @@ if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
   });
 }
 
+function notifyRequestsUpdated() {
+  try {
+    const maybePromise = chrome.runtime.sendMessage({ action: "requestsUpdated" });
+    if (maybePromise && typeof maybePromise.catch === "function") {
+      maybePromise.catch(() => {});
+    }
+  } catch (error) {
+    // Ignore when no receiver is available (e.g., side panel closed).
+  }
+}
 // Filtreleme için regex deseni ve dosya uzantıları listesi
 const EXCLUDED_EXTENSIONS = ['.css', '.js', '.json', '.svg', '.ico'];
 const EXCLUDED_PATH_SEGMENTS = ['/assets/', '/images/']; // URL içinde aranacak klasörler
@@ -102,7 +112,7 @@ chrome.webRequest.onBeforeRequest.addListener(
 
       capturedRequests.push(request);
       // console.log("Request captured (onBeforeRequest):", request.method, request.url);
-      chrome.runtime.sendMessage({ action: "requestsUpdated" });
+      notifyRequestsUpdated();
     }
   }, // <--- 'function(details) { ... }' bloğunun kapanışı ve argüman ayracı
   { urls: ["<all_urls>"] },
@@ -139,17 +149,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   } else if (message.action === "clearRequests") {
     capturedRequests = [];
     sendResponse({ success: true });
-    chrome.runtime.sendMessage({ action: "requestsUpdated" });
+    notifyRequestsUpdated();
   } else if (message.action === "deleteRequest") {
     const indexToDelete = message.index;
     if (indexToDelete >= 0 && indexToDelete < capturedRequests.length) {
       capturedRequests.splice(indexToDelete, 1);
       sendResponse({ success: true });
       // console.log("Request deleted at index:", indexToDelete);
-      chrome.runtime.sendMessage({ action: "requestsUpdated" });
+      notifyRequestsUpdated();
     } else {
       sendResponse({ success: false, error: "Invalid index" });
       // console.error("Attempted to delete request with invalid index:", indexToDelete);
     }
   }
 });
+
+
