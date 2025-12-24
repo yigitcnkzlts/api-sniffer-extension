@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Apifort API Recorder",
-  "version": "1.0",
-  "description": "Aktif sekmedeki fetch/XHR isteklerini dinler ve Postman koleksiyonu olarak dışa aktarır.",
+  "name": "Apifort API Recorder TEST",
+  "version": "1.1",
+  "description": "The fastest way to discover APIs. Listens for fetch/XHR requests in the active tab and exports them as a Postman collection.",
   "permissions": [
     "activeTab",
     "webRequest",

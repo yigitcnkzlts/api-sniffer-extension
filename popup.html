@@ -5,160 +5,420 @@
   <meta charset="UTF-8">
   <title>Apifort API Recorder</title>
   <link href="./output.css" rel="stylesheet">
+  <link href="./node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
   <style>
+    :root {
+      --ink: #0b1d45;
+      --muted: #5f6f8a;
+      --primary: #1741ff;
+      --primary-dark: #0b2dba;
+      --accent: #20c9c1;
+      --accent-2: #38e0a3;
+      --card: #ffffff;
+      --border: #dfe7f4;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      font-family: sans-serif;
-      width: 800px;
+      margin: 0;
+      width: 630px;
+      min-height: 520px;
+      padding: 18px;
+      font-family: "Space Grotesk", "Segoe UI", "Trebuchet MS", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(56, 224, 163, 0.18), transparent 55%),
+        radial-gradient(circle at 85% 0%, rgba(23, 65, 255, 0.18), transparent 55%),
+        linear-gradient(160deg, #eaf1ff 0%, #f5fbff 55%, #ecfbf7 100%);
+    }
+
+    .app-card {
+      background: var(--card);
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 40px rgba(9, 37, 107, 0.12);
+      overflow: hidden;
+      animation: card-in 0.45s ease;
+    }
+
+    @keyframes card-in {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .app-header {
+      padding: 18px 18px 16px;
+      background: linear-gradient(135deg, #1436ff 0%, #15b7cb 70%, #2ddba3 100%);
+      color: #ffffff;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand img {
+      width: 54px;
+      height: 54px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+
+    .version-pill {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+    }
+
+    .header-meta {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat {
       padding: 10px;
+      border-radius: 12px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.35);
     }
 
-    .logo {
-      width: 70px;
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
     }
 
-    button {
-      margin: 5px 0;
-      padding: 8px 15px;
+    .stat-label {
+      margin-top: 2px;
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    .action-bar {
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      background: #f7f9ff;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 600;
+      font-size: 12px;
       cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
 
-    #requestsList {
-      max-height: 300px;
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #ffffff;
+      box-shadow: 0 8px 16px rgba(11, 45, 186, 0.2);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn i {
+      margin-right: 6px;
+    }
+
+    .btn-ghost {
+      background: #eef3ff;
+      color: var(--primary-dark);
+      border: 1px solid var(--border);
+    }
+
+    .requests {
+      padding: 16px 18px 18px;
+      background: var(--card);
+    }
+
+    .requests-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .requests-title {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--primary-dark);
+      background: #f4f7ff;
+    }
+
+    .requests-list {
+      max-height: 320px;
       overflow-y: auto;
-      border: 1px solid #eee;
-      padding: 5px;
-      margin-top: 10px;
+      padding-right: 4px;
     }
 
     .request-item {
-      border-bottom: 1px dashed #ddd;
-      padding: 8px 0;
+      background: #f8fbff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 12px 10px;
+      margin-bottom: 10px;
       position: relative;
+      animation: fade-in 0.3s ease;
     }
 
-    /* Position relative for delete button */
-    .request-item:last-child {
-      border-bottom: none;
+    @keyframes fade-in {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
-    .request-header-toggle,
-    .payload-toggle {
+    .request-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .method-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      flex-shrink: 0;
+    }
+
+    .method-get {
+      background: rgba(46, 204, 113, 0.2);
+      color: #1f8f52;
+    }
+
+    .method-post {
+      background: rgba(46, 134, 222, 0.22);
+      color: #1b4aa0;
+    }
+
+    .method-put {
+      background: rgba(255, 159, 67, 0.2);
+      color: #a65214;
+    }
+
+    .method-delete {
+      background: rgba(238, 82, 83, 0.2);
+      color: #a62f2f;
+    }
+
+    .method-patch {
+      background: rgba(130, 88, 255, 0.2);
+      color: #4b2bb0;
+    }
+
+    .url-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+    }
+
+    .url-path {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 250px;
+    }
+
+    .url-host {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .request-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .toggle-button {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--primary-dark);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 8px;
       cursor: pointer;
-      color: blue;
-      text-decoration: underline;
     }
 
     .request-headers,
     .payload-content {
-      margin-top: 5px;
-      padding-left: 15px;
-      font-size: 0.9em;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      font-size: 11px;
+      color: #2b3a55;
       display: none;
     }
 
-    .request-headers p {
-      margin: 2px 0;
+    .request-headers.is-open,
+    .payload-content.is-open {
+      display: block;
     }
 
-    .method-url {
-      font-weight: bold;
+    .request-headers p {
+      margin: 0 0 4px;
     }
 
     .payload-content {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
       white-space: pre-wrap;
-      word-break: break-all;
-      background-color: #f9f9f9;
-      padding: 5px;
-      border-radius: 3px;
+      word-break: break-word;
     }
 
     .delete-button {
       position: absolute;
-      top: 5px;
-      right: 5px;
-      background-color: #dc3545;
-      /* Kırmızı renk */
-      color: white;
-      border: none;
+      top: 10px;
+      right: 10px;
+      background: #ffffff;
+      border: 1px solid #f1c0c4;
+      color: #b8232e;
       border-radius: 50%;
-      /* Yuvarlak buton */
-      width: 20px;
-      height: 20px;
-      font-size: 14px;
-      line-height: 1;
-      cursor: pointer;
+      width: 22px;
+      height: 22px;
+      font-size: 12px;
       display: flex;
-      justify-content: center;
       align-items: center;
-      padding: 0;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .delete-button i {
+      font-size: 12px;
+      line-height: 1;
     }
 
     .delete-button:hover {
-      background-color: #c82333;
+      background: #ffecee;
     }
 
-    .top-header {
-      display: flex;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-
-    .top-header img {
-      margin-right: 15px;
-      height: 50px;
-    }
-
-    .text-right {
-      text-align: right;
+    .empty-state {
+      text-align: center;
+      padding: 26px 10px;
+      color: var(--muted);
+      font-size: 12px;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      background: #f8fbff;
     }
   </style>
 </head>
 
-<body class="bg-gray-100 p-4 flex flex-col items-center">
-  <div class="flex items-center">
-    <div class="mb-6 flex flex-col items-center mr-3">
-      <img src="./logo.png" alt="Apifort API Recorder" class="logo">
-    </div>
-    <div class="mb-6 flex flex-col">
-      <h2 class="text-xl font-semibold mt-1 text-blue-700">APIFORT API Recorder</h2>
-      <p class="text-sm text-gray-60 text-right">v1.0</p>
-    </div>
-  </div>
+<body>
+  <div class="app-card">
+    <header class="app-header">
+      <div class="brand">
+        <img src="./logo.png" alt="Apifort API Recorder">
+        <div>
+          <div class="brand-title">APIFORT</div>
+          <div class="brand-sub">API Recorder</div>
+        </div>
+        <span class="version-pill">v1.0</span>
+      </div>
+      <div class="header-meta">
+        <div class="stat">
+          <div class="stat-value" id="requestCount">0</div>
+          <div class="stat-label">Requests</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="hostCount">0</div>
+          <div class="stat-label">Hosts</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="endpointCount">0</div>
+          <div class="stat-label">Endpoints</div>
+        </div>
+      </div>
+    </header>
 
-  <div class="flex w-full max-w-md">
-    <button id="exportSwaggerButton"
-      class="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
-      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
-        class="w-5 h-5 inline-block mr-2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l5.25 7.5M5.25 7.5l-1.5-1.5" />
-      </svg> -->
-      Export to Swagger JSON
-    </button>
-    <button id="exportButton"
-      class="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
-      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
-        class="w-5 h-5 inline-block mr-2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l5.25 7.5M5.25 7.5l-1.5-1.5" />
-      </svg> -->
-      Export to Postman
-    </button>
-    <button id="clearButton"
-      class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
-      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
-        class="w-5 h-5 inline-block mr-2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-          d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.932 3.374h14.066c1.716 0 2.799-1.874 1.932-3.376l-4.536-8.25A2.153 2.153 0 0011.536 3.75H12.464a2.153 2.153 0 00-1.068.75L3.303 16.124z" />
-      </svg> -->
-      Clear Captured Requests
-    </button>
-  </div>
+    <section class="action-bar">
+      <button id="exportSwaggerButton" class="btn btn-primary">
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+        Swagger
+      </button>
+      <button id="exportButton" class="btn btn-primary">
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+        Postman
+      </button>
+      <button id="clearButton" class="btn btn-ghost">Clear</button>
+    </section>
 
-  <div id="requestsList" class="mt-6 w-full max-w-xl bg-white rounded-md shadow overflow-hidden">
-    <p class="text-gray-500 text-sm italic">No requests captured yet.</p>
+    <section class="requests">
+      <div class="requests-header">
+        <div class="chips">
+          <!-- <span class="chip">OAS</span> -->
+          <span class="chip" id="requestCountChip">JSON (0)</span>
+        </div>
+        <div class="requests-title">Captured Traffic</div>
+      </div>
+      <div id="requestsList" class="requests-list"></div>
+    </section>
   </div>
   <script src="./popup.js"></script>
 </body>
 
 </html>
+
+

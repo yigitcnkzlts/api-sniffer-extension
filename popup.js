@@ -3,32 +3,90 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportSwaggerButton = document.getElementById('exportSwaggerButton');
   const clearButton = document.getElementById('clearButton');
   const requestsList = document.getElementById('requestsList');
+  const requestCount = document.getElementById('requestCount');
+  const hostCount = document.getElementById('hostCount');
+  const endpointCount = document.getElementById('endpointCount');
+  const requestCountChip = document.getElementById('requestCountChip');
 
-  // İstekleri background script'ten al ve listele
+  function updateStats(requests) {
+    const hostSet = new Set();
+    const endpointSet = new Set();
+
+    requests.forEach((req) => {
+      try {
+        const urlObj = new URL(req.url);
+        hostSet.add(urlObj.host);
+        endpointSet.add(urlObj.pathname || '/');
+      } catch (error) {
+        endpointSet.add(req.url);
+      }
+    });
+
+    requestCount.textContent = requests.length;
+    hostCount.textContent = hostSet.size;
+    endpointCount.textContent = endpointSet.size;
+    requestCountChip.textContent = `JSON (${requests.length})`;
+  }
+
+  function toggleSection(button, section, label) {
+    const isOpen = section.classList.toggle('is-open');
+    button.textContent = isOpen ? `Hide ${label}` : label;
+  }
+
   function displayRequests() {
     chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
-      requestsList.innerHTML = ''; // Listeyi temizle
-      if (response && response.requests && response.requests.length > 0) {
-        response.requests.forEach((req, index) => { // index'i de alıyoruz
+      const requests = response && response.requests ? response.requests : [];
+      requestsList.innerHTML = '';
+
+      if (requests.length > 0) {
+        updateStats(requests);
+
+        requests.forEach((req, index) => {
           const requestItem = document.createElement('div');
           requestItem.className = 'request-item';
-          requestItem.dataset.index = index; // Silme işlemi için index'i kaydediyoruz
-          
-          const methodUrl = document.createElement('p');
-          methodUrl.className = 'method-url';
-          methodUrl.textContent = `${req.method} ${req.url}`;
-          requestItem.appendChild(methodUrl);
+          requestItem.dataset.index = index;
 
-          // Delete Button
+          let urlObj;
+          try {
+            urlObj = new URL(req.url);
+          } catch (error) {
+            urlObj = { pathname: req.url, host: '' };
+          }
+
+          const mainRow = document.createElement('div');
+          mainRow.className = 'request-main';
+
+          const methodPill = document.createElement('span');
+          const methodClass = `method-${req.method.toLowerCase()}`;
+          methodPill.className = `method-pill ${methodClass}`;
+          methodPill.textContent = req.method;
+
+          const urlBlock = document.createElement('div');
+          urlBlock.className = 'url-block';
+
+          const pathText = document.createElement('div');
+          pathText.className = 'url-path';
+          pathText.textContent = urlObj.pathname || '/';
+
+          const hostText = document.createElement('div');
+          hostText.className = 'url-host';
+          hostText.textContent = urlObj.host;
+
+          urlBlock.appendChild(pathText);
+          urlBlock.appendChild(hostText);
+          mainRow.appendChild(methodPill);
+          mainRow.appendChild(urlBlock);
+          requestItem.appendChild(mainRow);
+
           const deleteButton = document.createElement('button');
           deleteButton.className = 'delete-button';
-          deleteButton.textContent = 'x';
+          deleteButton.innerHTML = '<i class="fa-solid fa-xmark"></i>';
           deleteButton.title = 'Remove this request';
+          deleteButton.setAttribute('aria-label', 'Remove this request');
           deleteButton.addEventListener('click', () => {
-            // Arka plana silme mesajı gönder
-            chrome.runtime.sendMessage({ action: "deleteRequest", index: parseInt(requestItem.dataset.index) }, (res) => {
+            chrome.runtime.sendMessage({ action: "deleteRequest", index: parseInt(requestItem.dataset.index, 10) }, (res) => {
               if (res.success) {
-                displayRequests(); // Liste güncelledikten sonra tekrar çiz
+                displayRequests();
               } else {
                 alert('Failed to delete request.');
               }
@@ -36,35 +94,36 @@ document.addEventListener('DOMContentLoaded', () => {
           });
           requestItem.appendChild(deleteButton);
 
+          const toggles = document.createElement('div');
+          toggles.className = 'request-toggles';
 
-          // Query Params
           if (Object.keys(req.queryParams).length > 0) {
-            const queryParamsToggle = document.createElement('p');
-            queryParamsToggle.className = 'request-header-toggle';
-            queryParamsToggle.textContent = 'Show Query Params';
-            requestItem.appendChild(queryParamsToggle);
+            const queryParamsToggle = document.createElement('button');
+            queryParamsToggle.type = 'button';
+            queryParamsToggle.className = 'toggle-button';
+            queryParamsToggle.textContent = 'Query Params';
 
             const queryParamsContent = document.createElement('div');
             queryParamsContent.className = 'request-headers';
             for (const key in req.queryParams) {
-                const p = document.createElement('p');
-                p.textContent = `${key}: ${req.queryParams[key]}`;
-                queryParamsContent.appendChild(p);
+              const p = document.createElement('p');
+              p.textContent = `${key}: ${req.queryParams[key]}`;
+              queryParamsContent.appendChild(p);
             }
-            requestItem.appendChild(queryParamsContent);
 
             queryParamsToggle.addEventListener('click', () => {
-                queryParamsContent.style.display = queryParamsContent.style.display === 'none' ? 'block' : 'none';
-                queryParamsToggle.textContent = queryParamsContent.style.display === 'none' ? 'Show Query Params' : 'Hide Query Params';
+              toggleSection(queryParamsToggle, queryParamsContent, 'Query Params');
             });
+
+            toggles.appendChild(queryParamsToggle);
+            requestItem.appendChild(queryParamsContent);
           }
 
-          // Headers
           if (Object.keys(req.headers).length > 0) {
-            const headersToggle = document.createElement('p');
-            headersToggle.className = 'request-header-toggle';
-            headersToggle.textContent = 'Show Headers';
-            requestItem.appendChild(headersToggle);
+            const headersToggle = document.createElement('button');
+            headersToggle.type = 'button';
+            headersToggle.className = 'toggle-button';
+            headersToggle.textContent = 'Headers';
 
             const headersContent = document.createElement('div');
             headersContent.className = 'request-headers';
@@ -73,65 +132,67 @@ document.addEventListener('DOMContentLoaded', () => {
               p.textContent = `${key}: ${req.headers[key]}`;
               headersContent.appendChild(p);
             }
-            requestItem.appendChild(headersContent);
 
             headersToggle.addEventListener('click', () => {
-              headersContent.style.display = headersContent.style.display === 'none' ? 'block' : 'none';
-              headersToggle.textContent = headersContent.style.display === 'none' ? 'Show Headers' : 'Hide Headers';
+              toggleSection(headersToggle, headersContent, 'Headers');
             });
+
+            toggles.appendChild(headersToggle);
+            requestItem.appendChild(headersContent);
           }
 
-          // Payload (Request Body)
           if (req.postData) {
-            const payloadToggle = document.createElement('p');
-            payloadToggle.className = 'payload-toggle';
-            payloadToggle.textContent = 'Show Payload';
-            requestItem.appendChild(payloadToggle);
+            const payloadToggle = document.createElement('button');
+            payloadToggle.type = 'button';
+            payloadToggle.className = 'toggle-button';
+            payloadToggle.textContent = 'Payload';
 
             const payloadContent = document.createElement('div');
             payloadContent.className = 'payload-content';
-            
+
             let payloadText = '';
             if (typeof req.postData === 'object') {
-                payloadText = JSON.stringify(req.postData, null, 2);
+              payloadText = JSON.stringify(req.postData, null, 2);
             } else {
-                payloadText = req.postData;
+              payloadText = req.postData;
             }
             payloadContent.textContent = payloadText;
-            requestItem.appendChild(payloadContent);
 
             payloadToggle.addEventListener('click', () => {
-                payloadContent.style.display = payloadContent.style.display === 'none' ? 'block' : 'none';
-                payloadToggle.textContent = payloadContent.style.display === 'none' ? 'Show Payload' : 'Hide Payload';
+              toggleSection(payloadToggle, payloadContent, 'Payload');
             });
+
+            toggles.appendChild(payloadToggle);
+            requestItem.appendChild(payloadContent);
+          }
+
+          if (toggles.children.length > 0) {
+            requestItem.appendChild(toggles);
           }
 
           requestsList.appendChild(requestItem);
         });
       } else {
-        requestsList.innerHTML = '<p>No requests captured yet.</p>';
+        updateStats([]);
+        requestsList.innerHTML = '<div class="empty-state">No requests captured yet.</div>';
       }
     });
   }
 
-  // Swagger koleksiyon olusturma fonksiyonu
   function createSwaggerJson(requests) {
     const paths = {};
 
     requests.forEach(req => {
-      // URL'den path'i çıkar
       const urlObj = new URL(req.url);
       const path = urlObj.pathname;
-      const method = req.method.toLowerCase(); // Metod ismini küçük harfe çevir (get, post vb.)
+      const method = req.method.toLowerCase();
 
-      // Eğer o path daha önce yoksa, yeni bir obje oluştur
       if (!paths[path]) {
         paths[path] = {};
       }
 
-      // O path altında o metot için bir obje oluştur
       paths[path][method] = {
-        tags: [path.split('/')[1]], // URL'nin ilk bölümünü tag olarak kullan
+        tags: [path.split('/')[1]],
         parameters: [],
         requestBody: {},
         responses: {}
@@ -139,7 +200,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const currentPath = paths[path][method];
 
-      // Headers'ı parametre olarak ekle
       if (Object.keys(req.headers).length > 0) {
         Object.keys(req.headers).forEach(headerKey => {
           currentPath.parameters.push({
@@ -153,7 +213,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      // Query parametrelerini ekle
       if (Object.keys(req.queryParams).length > 0) {
         Object.keys(req.queryParams).forEach(paramKey => {
           currentPath.parameters.push({
@@ -168,7 +227,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      // Request body'yi ekle
       if (req.postData) {
         let exampleData = {};
         let schemaType = "object";
@@ -193,13 +251,12 @@ document.addEventListener('DOMContentLoaded', () => {
         };
       }
 
-      // Response'u ekle (Basit bir 200/404 cevabı olarak)
       currentPath.responses = {
         "200": {
           description: "Successful operation",
           content: {
             "application/json": {
-              example: "No response body captured by extension", // Response body'yi dinlemediğimiz için placeholder
+              example: "No response body captured by extension",
               schema: {
                 type: "object",
                 default: ""
@@ -232,7 +289,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return swaggerJson;
   }
 
-  // Postman koleksiyonunu oluşturma fonksiyonu
   function createPostmanCollection(requests) {
     const collection = {
       info: {
@@ -243,21 +299,18 @@ document.addEventListener('DOMContentLoaded', () => {
       item: requests.map(req => {
         const urlObj = new URL(req.url);
 
-        let postmanBody = {}; // Postman'in 'body' objesi için nihai yapı
+        let postmanBody = {};
         let bodyMode = "";
 
         if (req.postData) {
           if (typeof req.postData === 'object' && !Array.isArray(req.postData) && Object.keys(req.postData).every(key => Array.isArray(req.postData[key]))) {
-            // FormData ise
             bodyMode = "formdata";
             postmanBody.formdata = Object.keys(req.postData).map(key => ({
               key: key,
               value: req.postData[key][0],
               type: "text"
             }));
-            // Postman'in FormData'da raw veya options'a ihtiyacı yoktur, sadece formdata dizisi yeterlidir.
           } else if (typeof req.postData === 'string') {
-            // Raw (JSON, XML, Text) ise
             bodyMode = "raw";
             postmanBody.raw = req.postData;
 
@@ -271,11 +324,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 postmanBody.options = { raw: { language: 'text' } };
               }
             } else {
-              // Content-Type header yoksa varsayılan olarak text al
               postmanBody.options = { raw: { language: 'text' } };
             }
           } else {
-            // Diğer bilinmeyen türler için varsayılan raw text
             bodyMode = "raw";
             postmanBody.raw = String(req.postData);
             postmanBody.options = { raw: { language: 'text' } };
@@ -292,7 +343,6 @@ document.addEventListener('DOMContentLoaded', () => {
           value: req.queryParams[key]
         }));
 
-        // İstek gövdesi varsa 'body' özelliğini ekle
         const requestBodyProperty = bodyMode ? { body: { mode: bodyMode, ...postmanBody } } : {};
 
         return {
@@ -308,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
               path: urlObj.pathname.split('/').filter(p => p !== ''),
               query: queryParamsArray
             },
-            ...requestBodyProperty // body objesini buraya spread ediyoruz
+            ...requestBodyProperty
           },
           response: []
         };
@@ -317,17 +367,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return collection;
   }
 
-// generateGuid fonksiyonu değişmediği için buraya eklemiyorum, aynı kalacak.
-
-  // GUID oluşturma (Postman için)
   function generateGuid() {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
       var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
       return v.toString(16);
     });
   }
 
-  // Export (Swagger) düğmesine tıklama olayı
   exportSwaggerButton.addEventListener('click', () => {
     chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
       if (response && response.requests && response.requests.length > 0) {
@@ -346,7 +392,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Export (Postman) düğmesine tıklama olayı
   exportButton.addEventListener('click', () => {
     chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
       if (response && response.requests && response.requests.length > 0) {
@@ -365,18 +410,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Clear düğmesine tıklama olayı
   clearButton.addEventListener('click', () => {
     if (confirm('Are you sure you want to clear all captured requests?')) {
-        chrome.runtime.sendMessage({ action: "clearRequests" }, (response) => {
-            if (response.success) {
-                displayRequests();
-                alert('All captured requests cleared!');
-            }
-        });
+      chrome.runtime.sendMessage({ action: "clearRequests" }, (response) => {
+        if (response.success) {
+          displayRequests();
+          alert('All captured requests cleared!');
+        }
+      });
     }
   });
 
-  // Sayfa yüklendiğinde istekleri listele
   displayRequests();
 });
+
