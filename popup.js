@@ -156,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const pathText = document.createElement('div');
     pathText.className = 'url-path';
     pathText.textContent = urlObj.pathname || '/';
+    pathText.title = urlObj.pathname || '/';
 
     const hostText = document.createElement('div');
     hostText.className = 'url-host';
