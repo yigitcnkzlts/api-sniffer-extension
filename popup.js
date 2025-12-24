@@ -439,6 +439,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message && message.action === 'requestsUpdated') {
+      displayRequests();
+    }
+  });
+
   loadVersion();
   displayRequests();
 });

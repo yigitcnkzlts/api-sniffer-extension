@@ -16,7 +16,6 @@
 body {
   margin: 0;
   width: 100%;
-  max-width: 650px;
   height: 100vh;
   font-family: "Space Grotesk", "Segoe UI", "Trebuchet MS", sans-serif;
   color: var(--ink);
@@ -29,8 +28,8 @@ body {
 .app-card {
   height: 100vh;
   background: var(--card);
-  border-radius: 22px;
-  border: 1px solid var(--border);
+  /* border-radius: 22px; */
+  /* border: 1px solid var(--border); */
   box-shadow: 0 20px 40px rgba(9, 37, 107, 0.12);
   overflow: hidden;
   animation: card-in 0.45s ease;
