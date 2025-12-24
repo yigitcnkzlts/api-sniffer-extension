@@ -2,12 +2,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportButton = document.getElementById('exportButton');
   const exportSwaggerButton = document.getElementById('exportSwaggerButton');
   const clearButton = document.getElementById('clearButton');
-  const requestsList = document.getElementById('requestsList');
+  const hostList = document.getElementById('hostList');
+  const apiList = document.getElementById('apiList');
+  const hostHeader = document.getElementById('hostHeader');
+  const apiHeader = document.getElementById('apiHeader');
+  const apiHeaderTitle = document.getElementById('apiHeaderTitle');
+  const backToHosts = document.getElementById('backToHosts');
   const requestCount = document.getElementById('requestCount');
   const hostCount = document.getElementById('hostCount');
   const endpointCount = document.getElementById('endpointCount');
   const requestCountChip = document.getElementById('requestCountChip');
   const versionPill = document.getElementById('versionPill');
+  let selectedHost = null;
 
   function updateStats(requests) {
     const hostSet = new Set();
@@ -51,166 +57,252 @@ document.addEventListener('DOMContentLoaded', () => {
     button.textContent = isOpen ? `Hide ${label}` : label;
   }
 
+  function getRequestHost(request) {
+    try {
+      return new URL(request.url).host || 'unknown';
+    } catch (error) {
+      return 'unknown';
+    }
+  }
+
+  function showHostView() {
+    hostHeader.classList.remove('is-hidden');
+    hostList.classList.remove('is-hidden');
+    apiHeader.classList.add('is-hidden');
+    apiList.classList.add('is-hidden');
+  }
+
+  function showApiView(host) {
+    hostHeader.classList.add('is-hidden');
+    hostList.classList.add('is-hidden');
+    apiHeader.classList.remove('is-hidden');
+    apiList.classList.remove('is-hidden');
+    apiHeaderTitle.textContent = host;
+  }
+
+  function buildRequestItem(req, index) {
+    const requestItem = document.createElement('div');
+    requestItem.className = 'request-item';
+    requestItem.dataset.index = index;
+
+    let urlObj;
+    try {
+      urlObj = new URL(req.url);
+    } catch (error) {
+      urlObj = { pathname: req.url, host: '' };
+    }
+
+    const mainRow = document.createElement('div');
+    mainRow.className = 'request-main';
+
+    const methodPill = document.createElement('span');
+    const methodClass = `method-${req.method.toLowerCase()}`;
+    methodPill.className = `method-pill ${methodClass}`;
+    methodPill.textContent = req.method;
+
+    const urlBlock = document.createElement('div');
+    urlBlock.className = 'url-block';
+
+    const pathText = document.createElement('div');
+    pathText.className = 'url-path';
+    pathText.textContent = urlObj.pathname || '/';
+
+    const hostText = document.createElement('div');
+    hostText.className = 'url-host';
+    hostText.textContent = urlObj.host;
+
+    urlBlock.appendChild(pathText);
+    urlBlock.appendChild(hostText);
+    mainRow.appendChild(methodPill);
+    mainRow.appendChild(urlBlock);
+    requestItem.appendChild(mainRow);
+
+    const deleteButton = document.createElement('button');
+    deleteButton.className = 'delete-button';
+    deleteButton.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+    deleteButton.title = 'Remove this request';
+    deleteButton.setAttribute('aria-label', 'Remove this request');
+    deleteButton.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ action: "deleteRequest", index: parseInt(requestItem.dataset.index, 10) }, (res) => {
+        if (res.success) {
+          displayRequests();
+        } else {
+          alert('Failed to delete request.');
+        }
+      });
+    });
+    requestItem.appendChild(deleteButton);
+
+    const toggles = document.createElement('div');
+    toggles.className = 'request-toggles';
+
+    if (Object.keys(req.queryParams).length > 0) {
+      const queryParamsToggle = document.createElement('button');
+      queryParamsToggle.type = 'button';
+      queryParamsToggle.className = 'toggle-button';
+      queryParamsToggle.textContent = 'Query Params';
+
+      const queryParamsContent = document.createElement('div');
+      queryParamsContent.className = 'request-headers';
+      for (const key in req.queryParams) {
+        const p = document.createElement('p');
+        p.textContent = `${key}: ${req.queryParams[key]}`;
+        queryParamsContent.appendChild(p);
+      }
+
+      queryParamsToggle.addEventListener('click', () => {
+        toggleSection(queryParamsToggle, queryParamsContent, 'Query Params');
+      });
+
+      toggles.appendChild(queryParamsToggle);
+      requestItem.appendChild(queryParamsContent);
+    }
+
+    if (Object.keys(req.headers).length > 0) {
+      const headersToggle = document.createElement('button');
+      headersToggle.type = 'button';
+      headersToggle.className = 'toggle-button';
+      headersToggle.textContent = 'Headers';
+
+      const headersContent = document.createElement('div');
+      headersContent.className = 'request-headers';
+      for (const key in req.headers) {
+        const p = document.createElement('p');
+        p.textContent = `${key}: ${req.headers[key]}`;
+        headersContent.appendChild(p);
+      }
+
+      headersToggle.addEventListener('click', () => {
+        toggleSection(headersToggle, headersContent, 'Headers');
+      });
+
+      toggles.appendChild(headersToggle);
+      requestItem.appendChild(headersContent);
+    }
+
+    if (req.postData) {
+      const payloadToggle = document.createElement('button');
+      payloadToggle.type = 'button';
+      payloadToggle.className = 'toggle-button';
+      payloadToggle.textContent = 'Payload';
+
+      const payloadContent = document.createElement('div');
+      payloadContent.className = 'payload-content';
+
+      let payloadText = '';
+      if (typeof req.postData === 'object') {
+        payloadText = JSON.stringify(req.postData, null, 2);
+      } else {
+        payloadText = req.postData;
+      }
+      payloadContent.textContent = payloadText;
+
+      payloadToggle.addEventListener('click', () => {
+        toggleSection(payloadToggle, payloadContent, 'Payload');
+      });
+
+      toggles.appendChild(payloadToggle);
+      requestItem.appendChild(payloadContent);
+    }
+
+    if (toggles.children.length > 0) {
+      requestItem.appendChild(toggles);
+    }
+
+    return requestItem;
+  }
+
+  function renderHostList(requests) {
+    hostList.innerHTML = '';
+
+    if (requests.length === 0) {
+      hostList.innerHTML = '<div class="empty-state">No requests captured yet.</div>';
+      return;
+    }
+
+    const hostMap = new Map();
+    requests.forEach((req) => {
+      const host = getRequestHost(req);
+      const current = hostMap.get(host) || 0;
+      hostMap.set(host, current + 1);
+    });
+
+    Array.from(hostMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([host, count]) => {
+        const hostButton = document.createElement('button');
+        hostButton.type = 'button';
+        hostButton.className = 'host-item';
+        hostButton.dataset.host = host;
+        hostButton.innerHTML = `<span class="host-name">${host}</span><span class="host-count">${count}</span>`;
+        hostButton.addEventListener('click', () => {
+          selectedHost = host;
+          displayRequests();
+        });
+        hostList.appendChild(hostButton);
+      });
+  }
+
+  function renderApiList(requests) {
+    apiList.innerHTML = '';
+
+    const filtered = requests
+      .map((req, index) => ({ req, index }))
+      .filter((item) => getRequestHost(item.req) === selectedHost);
+
+    if (filtered.length === 0) {
+      apiList.innerHTML = '<div class="empty-state">No requests for this host yet.</div>';
+      return;
+    }
+
+    filtered.forEach((item) => {
+      const requestItem = buildRequestItem(item.req, item.index);
+      apiList.appendChild(requestItem);
+    });
+  }
+
   function displayRequests() {
     chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
       const requests = response && response.requests ? response.requests : [];
-      requestsList.innerHTML = '';
+      updateStats(requests);
 
-      if (requests.length > 0) {
-        updateStats(requests);
+      const knownHosts = new Set(requests.map((req) => getRequestHost(req)));
+      if (selectedHost && !knownHosts.has(selectedHost)) {
+        selectedHost = null;
+      }
 
-        requests.forEach((req, index) => {
-          const requestItem = document.createElement('div');
-          requestItem.className = 'request-item';
-          requestItem.dataset.index = index;
-
-          let urlObj;
-          try {
-            urlObj = new URL(req.url);
-          } catch (error) {
-            urlObj = { pathname: req.url, host: '' };
-          }
-
-          const mainRow = document.createElement('div');
-          mainRow.className = 'request-main';
-
-          const methodPill = document.createElement('span');
-          const methodClass = `method-${req.method.toLowerCase()}`;
-          methodPill.className = `method-pill ${methodClass}`;
-          methodPill.textContent = req.method;
-
-          const urlBlock = document.createElement('div');
-          urlBlock.className = 'url-block';
-
-          const pathText = document.createElement('div');
-          pathText.className = 'url-path';
-          pathText.textContent = urlObj.pathname || '/';
-
-          const hostText = document.createElement('div');
-          hostText.className = 'url-host';
-          hostText.textContent = urlObj.host;
-
-          urlBlock.appendChild(pathText);
-          urlBlock.appendChild(hostText);
-          mainRow.appendChild(methodPill);
-          mainRow.appendChild(urlBlock);
-          requestItem.appendChild(mainRow);
-
-          const deleteButton = document.createElement('button');
-          deleteButton.className = 'delete-button';
-          deleteButton.innerHTML = '<i class="fa-solid fa-xmark"></i>';
-          deleteButton.title = 'Remove this request';
-          deleteButton.setAttribute('aria-label', 'Remove this request');
-          deleteButton.addEventListener('click', () => {
-            chrome.runtime.sendMessage({ action: "deleteRequest", index: parseInt(requestItem.dataset.index, 10) }, (res) => {
-              if (res.success) {
-                displayRequests();
-              } else {
-                alert('Failed to delete request.');
-              }
-            });
-          });
-          requestItem.appendChild(deleteButton);
-
-          const toggles = document.createElement('div');
-          toggles.className = 'request-toggles';
-
-          if (Object.keys(req.queryParams).length > 0) {
-            const queryParamsToggle = document.createElement('button');
-            queryParamsToggle.type = 'button';
-            queryParamsToggle.className = 'toggle-button';
-            queryParamsToggle.textContent = 'Query Params';
-
-            const queryParamsContent = document.createElement('div');
-            queryParamsContent.className = 'request-headers';
-            for (const key in req.queryParams) {
-              const p = document.createElement('p');
-              p.textContent = `${key}: ${req.queryParams[key]}`;
-              queryParamsContent.appendChild(p);
-            }
-
-            queryParamsToggle.addEventListener('click', () => {
-              toggleSection(queryParamsToggle, queryParamsContent, 'Query Params');
-            });
-
-            toggles.appendChild(queryParamsToggle);
-            requestItem.appendChild(queryParamsContent);
-          }
-
-          if (Object.keys(req.headers).length > 0) {
-            const headersToggle = document.createElement('button');
-            headersToggle.type = 'button';
-            headersToggle.className = 'toggle-button';
-            headersToggle.textContent = 'Headers';
-
-            const headersContent = document.createElement('div');
-            headersContent.className = 'request-headers';
-            for (const key in req.headers) {
-              const p = document.createElement('p');
-              p.textContent = `${key}: ${req.headers[key]}`;
-              headersContent.appendChild(p);
-            }
-
-            headersToggle.addEventListener('click', () => {
-              toggleSection(headersToggle, headersContent, 'Headers');
-            });
-
-            toggles.appendChild(headersToggle);
-            requestItem.appendChild(headersContent);
-          }
-
-          if (req.postData) {
-            const payloadToggle = document.createElement('button');
-            payloadToggle.type = 'button';
-            payloadToggle.className = 'toggle-button';
-            payloadToggle.textContent = 'Payload';
-
-            const payloadContent = document.createElement('div');
-            payloadContent.className = 'payload-content';
-
-            let payloadText = '';
-            if (typeof req.postData === 'object') {
-              payloadText = JSON.stringify(req.postData, null, 2);
-            } else {
-              payloadText = req.postData;
-            }
-            payloadContent.textContent = payloadText;
-
-            payloadToggle.addEventListener('click', () => {
-              toggleSection(payloadToggle, payloadContent, 'Payload');
-            });
-
-            toggles.appendChild(payloadToggle);
-            requestItem.appendChild(payloadContent);
-          }
-
-          if (toggles.children.length > 0) {
-            requestItem.appendChild(toggles);
-          }
-
-          requestsList.appendChild(requestItem);
-        });
+      if (selectedHost) {
+        showApiView(selectedHost);
+        renderApiList(requests);
       } else {
-        updateStats([]);
-        requestsList.innerHTML = '<div class="empty-state">No requests captured yet.</div>';
+        showHostView();
+        renderHostList(requests);
       }
     });
   }
 
   function createSwaggerJson(requests) {
     const paths = {};
+    const tagSet = new Set();
 
     requests.forEach(req => {
-      const urlObj = new URL(req.url);
-      const path = urlObj.pathname;
+      let urlObj;
+      try {
+        urlObj = new URL(req.url);
+      } catch (error) {
+        urlObj = { pathname: req.url };
+      }
+      const path = urlObj.pathname || '/';
       const method = req.method.toLowerCase();
+      const hostTag = getRequestHost(req);
+      tagSet.add(hostTag);
 
       if (!paths[path]) {
         paths[path] = {};
       }
 
       paths[path][method] = {
-        tags: [path.split('/')[1]],
+        tags: [hostTag],
         parameters: [],
         requestBody: {},
         responses: {}
@@ -291,6 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
         title: "Captured API Documentation",
         version: "1.0.0"
       },
+      tags: Array.from(tagSet).map((tagName) => ({ name: tagName })),
       servers: [{ url: "/", description: "Base URL" }],
       paths: paths,
       components: {
@@ -308,79 +401,91 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function createPostmanCollection(requests) {
+    const hostMap = new Map();
+    requests.forEach((req) => {
+      const host = getRequestHost(req);
+      if (!hostMap.has(host)) {
+        hostMap.set(host, []);
+      }
+      hostMap.get(host).push(req);
+    });
+
     const collection = {
       info: {
         _postman_id: generateGuid(),
-        name: "Captured Network Requests",
+        name: "APIFORT Captured Network Requests",
         schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
       },
-      item: requests.map(req => {
-        const urlObj = new URL(req.url);
+      item: Array.from(hostMap.entries()).map(([host, hostRequests]) => ({
+        name: host,
+        item: hostRequests.map(req => {
+          const urlObj = new URL(req.url);
 
-        let postmanBody = {};
-        let bodyMode = "";
+          let postmanBody = {};
+          let bodyMode = "";
 
-        if (req.postData) {
-          if (typeof req.postData === 'object' && !Array.isArray(req.postData) && Object.keys(req.postData).every(key => Array.isArray(req.postData[key]))) {
-            bodyMode = "formdata";
-            postmanBody.formdata = Object.keys(req.postData).map(key => ({
-              key: key,
-              value: req.postData[key][0],
-              type: "text"
-            }));
-          } else if (typeof req.postData === 'string') {
-            bodyMode = "raw";
-            postmanBody.raw = req.postData;
+          if (req.postData) {
+            if (typeof req.postData === 'object' && !Array.isArray(req.postData) && Object.keys(req.postData).every(key => Array.isArray(req.postData[key]))) {
+              bodyMode = "formdata";
+              postmanBody.formdata = Object.keys(req.postData).map(key => ({
+                key: key,
+                value: req.postData[key][0],
+                type: "text"
+              }));
+            } else if (typeof req.postData === 'string') {
+              bodyMode = "raw";
+              postmanBody.raw = req.postData;
 
-            const contentTypeHeader = Object.keys(req.headers).find(h => h.toLowerCase() === 'content-type');
-            if (contentTypeHeader) {
-              if (req.headers[contentTypeHeader].includes('application/json')) {
-                postmanBody.options = { raw: { language: 'json' } };
-              } else if (req.headers[contentTypeHeader].includes('application/xml')) {
-                postmanBody.options = { raw: { language: 'xml' } };
-              } else if (req.headers[contentTypeHeader].includes('text/plain')) {
+              const contentTypeHeader = Object.keys(req.headers).find(h => h.toLowerCase() === 'content-type');
+              if (contentTypeHeader) {
+                if (req.headers[contentTypeHeader].includes('application/json')) {
+                  postmanBody.options = { raw: { language: 'json' } };
+                } else if (req.headers[contentTypeHeader].includes('application/xml')) {
+                  postmanBody.options = { raw: { language: 'xml' } };
+                } else if (req.headers[contentTypeHeader].includes('text/plain')) {
+                  postmanBody.options = { raw: { language: 'text' } };
+                }
+              } else {
                 postmanBody.options = { raw: { language: 'text' } };
               }
             } else {
+              bodyMode = "raw";
+              postmanBody.raw = String(req.postData);
               postmanBody.options = { raw: { language: 'text' } };
             }
-          } else {
-            bodyMode = "raw";
-            postmanBody.raw = String(req.postData);
-            postmanBody.options = { raw: { language: 'text' } };
           }
-        }
 
-        const headersArray = Object.keys(req.headers).map(key => ({
-          key: key,
-          value: req.headers[key]
-        }));
+          const headersArray = Object.keys(req.headers).map(key => ({
+            key: key,
+            value: req.headers[key]
+          }));
 
-        const queryParamsArray = Object.keys(req.queryParams).map(key => ({
-          key: key,
-          value: req.queryParams[key]
-        }));
+          const queryParamsArray = Object.keys(req.queryParams).map(key => ({
+            key: key,
+            value: req.queryParams[key]
+          }));
 
-        const requestBodyProperty = bodyMode ? { body: { mode: bodyMode, ...postmanBody } } : {};
+          const requestBodyProperty = bodyMode ? { body: { mode: bodyMode, ...postmanBody } } : {};
 
-        return {
-          name: `${req.method} ${urlObj.pathname}`,
-          request: {
-            method: req.method,
-            header: headersArray,
-            url: {
-              raw: req.url,
-              protocol: urlObj.protocol.replace(':', ''),
-              host: urlObj.hostname.split('.'),
-              port: urlObj.port || undefined,
-              path: urlObj.pathname.split('/').filter(p => p !== ''),
-              query: queryParamsArray
+          return {
+            name: `${req.method} ${urlObj.pathname}`,
+            request: {
+              method: req.method,
+              header: headersArray,
+              url: {
+                raw: req.url,
+                protocol: urlObj.protocol.replace(':', ''),
+                host: urlObj.hostname.split('.'),
+                port: urlObj.port || undefined,
+                path: urlObj.pathname.split('/').filter(p => p !== ''),
+                query: queryParamsArray
+              },
+              ...requestBodyProperty
             },
-            ...requestBodyProperty
-          },
-          response: []
-        };
-      })
+            response: []
+          };
+        })
+      }))
     };
     return collection;
   }
@@ -426,6 +531,11 @@ document.addEventListener('DOMContentLoaded', () => {
         alert('No requests to export!');
       }
     });
+  });
+
+  backToHosts.addEventListener('click', () => {
+    selectedHost = null;
+    displayRequests();
   });
 
   clearButton.addEventListener('click', () => {

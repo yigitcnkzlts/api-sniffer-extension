@@ -49,14 +49,23 @@
     </section>
 
     <section class="requests">
-      <div class="requests-header">
+      <div class="requests-header" id="hostHeader">
         <div class="chips">
           <!-- <span class="chip">OAS</span> -->
           <span class="chip" id="requestCountChip">JSON (0)</span>
         </div>
-        <div class="requests-title">Captured Traffic</div>
+        <div class="requests-title">Captured Hosts</div>
       </div>
-      <div id="requestsList" class="requests-list"></div>
+      <div id="hostList" class="requests-list"></div>
+
+      <div class="requests-header is-hidden" id="apiHeader">
+        <button class="back-button" id="backToHosts" type="button">
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          Hosts
+        </button>
+        <div class="requests-title" id="apiHeaderTitle">Host</div>
+      </div>
+      <div id="apiList" class="requests-list is-hidden"></div>
     </section>
   </div>
   <script src="./popup.js"></script>

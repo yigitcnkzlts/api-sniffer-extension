@@ -166,6 +166,11 @@ body {
   margin-bottom: 12px;
 }
 
+.requests-header.is-hidden,
+.requests-list.is-hidden {
+  display: none;
+}
+
 .requests-title {
   font-weight: 700;
   font-size: 14px;
@@ -191,6 +196,54 @@ body {
   max-height: 63vh;
   overflow-y: auto;
   padding-right: 4px;
+}
+
+.back-button {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--primary-dark);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.host-item {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: #f8fbff;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.host-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+.host-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  background: #eef3ff;
+  border-radius: 999px;
+  padding: 4px 10px;
 }
 
 .request-item {
