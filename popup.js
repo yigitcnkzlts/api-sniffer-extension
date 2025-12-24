@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const hostCount = document.getElementById('hostCount');
   const endpointCount = document.getElementById('endpointCount');
   const requestCountChip = document.getElementById('requestCountChip');
+  const versionPill = document.getElementById('versionPill');
 
   function updateStats(requests) {
     const hostSet = new Set();
@@ -26,6 +27,23 @@ document.addEventListener('DOMContentLoaded', () => {
     hostCount.textContent = hostSet.size;
     endpointCount.textContent = endpointSet.size;
     requestCountChip.textContent = `JSON (${requests.length})`;
+  }
+
+  function loadVersion() {
+    if (!versionPill) {
+      return;
+    }
+
+    fetch(chrome.runtime.getURL('package.json'))
+      .then((response) => response.json())
+      .then((data) => {
+        if (data && data.version) {
+          versionPill.textContent = 'v' + data.version;
+        }
+      })
+      .catch((error) => {
+        console.warn('Failed to load version from package.json:', error);
+      });
   }
 
   function toggleSection(button, section, label) {
@@ -421,6 +439,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  loadVersion();
   displayRequests();
 });
-
