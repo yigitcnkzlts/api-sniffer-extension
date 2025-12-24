@@ -1,5 +1,11 @@
 let capturedRequests = [];
 
+if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((error) => {
+    console.warn("Failed to set side panel behavior:", error);
+  });
+}
+
 // Filtreleme için regex deseni ve dosya uzantıları listesi
 const EXCLUDED_EXTENSIONS = ['.css', '.js', '.json', '.svg', '.ico'];
 const EXCLUDED_PATH_SEGMENTS = ['/assets/', '/images/']; // URL içinde aranacak klasörler

@@ -6,7 +6,8 @@
   "permissions": [
     "activeTab",
     "webRequest",
-    "downloads"
+    "downloads",
+    "sidePanel"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -14,8 +15,10 @@
   "background": {
     "service_worker": "background.js"
   },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
   "action": {
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icon.png",
       "48": "icon.png",
@@ -28,3 +31,4 @@
     "128": "icon.png"
   }
 }
+
