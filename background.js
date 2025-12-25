@@ -183,63 +183,71 @@ function getCapturedRequests() {
 
 // Popup'tan gelen mesajları dinleme (TEK BİR ADET OLMALI VE TÜM LOGİĞİ İÇERMELİ)
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === "getHostData") {
-    sendResponse({
-      requests: getCapturedRequests(),
-      hosts: Array.from(seenHosts),
-      favorites: Array.from(favoriteHosts)
-    });
-  } else if (message.action === "getRequests") {
-    sendResponse({ requests: getCapturedRequests() });
-  } else if (message.action === "clearRequests") {
-    capturedRequests = [];
-    sendResponse({ success: true });
-    notifyRequestsUpdated();
-  } else if (message.action === "deleteRequest") {
-    const indexToDelete = message.index;
-    if (indexToDelete >= 0 && indexToDelete < capturedRequests.length) {
-      capturedRequests.splice(indexToDelete, 1);
+  try {
+    if (message.action === "getHostData") {
+      const hostUnion = new Set([...seenHosts, ...favoriteHosts]);
+      sendResponse({
+        requests: getCapturedRequests(),
+        hosts: Array.from(hostUnion),
+        favorites: Array.from(favoriteHosts)
+      });
+    } else if (message.action === "getRequests") {
+      sendResponse({ requests: getCapturedRequests() });
+    } else if (message.action === "clearRequests") {
+      capturedRequests = [];
       sendResponse({ success: true });
-      // console.log("Request deleted at index:", indexToDelete);
+      notifyRequestsUpdated();
+    } else if (message.action === "deleteRequest") {
+      const indexToDelete = message.index;
+      if (indexToDelete >= 0 && indexToDelete < capturedRequests.length) {
+        capturedRequests.splice(indexToDelete, 1);
+        sendResponse({ success: true });
+        // console.log("Request deleted at index:", indexToDelete);
+        notifyRequestsUpdated();
+      } else {
+        sendResponse({ success: false, error: "Invalid index" });
+        // console.error("Attempted to delete request with invalid index:", indexToDelete);
+      }
+    } else if (message.action === "toggleFavorite") {
+      const host = message.host;
+      if (!host) {
+        sendResponse({ success: false, error: "Missing host" });
+        return;
+      }
+      if (favoriteHosts.has(host)) {
+        favoriteHosts.delete(host);
+        capturedRequests = capturedRequests.filter((req) => getHostFromUrl(req.url) !== host);
+      } else {
+        favoriteHosts.add(host);
+      }
+      seenHosts.add(host);
+      saveHostState();
+      sendResponse({ success: true, favorites: Array.from(favoriteHosts) });
+      notifyRequestsUpdated();
+    } else if (message.action === "deleteHost") {
+      const hostToDelete = message.host;
+      if (!hostToDelete) {
+        sendResponse({ success: false, error: "Missing host" });
+        return;
+      }
+      capturedRequests = capturedRequests.filter((req) => {
+        try {
+          return new URL(req.url).host !== hostToDelete;
+        } catch (e) {
+          return true;
+        }
+      });
+      favoriteHosts.delete(hostToDelete);
+      seenHosts.delete(hostToDelete);
+      saveHostState();
+      sendResponse({ success: true });
       notifyRequestsUpdated();
     } else {
-      sendResponse({ success: false, error: "Invalid index" });
-      // console.error("Attempted to delete request with invalid index:", indexToDelete);
+      sendResponse({ success: false, error: "Unknown action" });
     }
-  } else if (message.action === "toggleFavorite") {
-    const host = message.host;
-    if (!host) {
-      sendResponse({ success: false, error: "Missing host" });
-      return;
-    }
-    if (favoriteHosts.has(host)) {
-      favoriteHosts.delete(host);
-      capturedRequests = capturedRequests.filter((req) => getHostFromUrl(req.url) !== host);
-    } else {
-      favoriteHosts.add(host);
-    }
-    seenHosts.add(host);
-    saveHostState();
-    sendResponse({ success: true, favorites: Array.from(favoriteHosts) });
-    notifyRequestsUpdated();
-  } else if (message.action === "deleteHost") {
-    const hostToDelete = message.host;
-    if (!hostToDelete) {
-      sendResponse({ success: false, error: "Missing host" });
-      return;
-    }
-    capturedRequests = capturedRequests.filter((req) => {
-      try {
-        return new URL(req.url).host !== hostToDelete;
-      } catch (e) {
-        return true;
-      }
-    });
-    favoriteHosts.delete(hostToDelete);
-    seenHosts.delete(hostToDelete);
-    saveHostState();
-    sendResponse({ success: true });
-    notifyRequestsUpdated();
+  } catch (error) {
+    console.error("Message handling failed:", error);
+    sendResponse({ success: false, error: "Handler error" });
   }
 });
 

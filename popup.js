@@ -14,8 +14,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const requestCountChip = document.getElementById('requestCountChip');
   const versionPill = document.getElementById('versionPill');
   const favoriteFilter = document.getElementById('favoriteFilter');
+  const hostSearch = document.getElementById('hostSearch');
   let selectedHost = null;
   let showFavoritesOnly = false;
+  let hostSearchTerm = '';
 
   function updateStats(requests, favoriteHosts) {
     const hostSet = new Set();
@@ -38,7 +40,9 @@ document.addEventListener('DOMContentLoaded', () => {
       hostCount.textContent = hostSet.size;
     }
     endpointCount.textContent = endpointSet.size;
-    requestCountChip.textContent = `JSON (${requests.length})`;
+    if (requestCountChip) {
+      requestCountChip.textContent = `JSON (${requests.length})`;
+    }
   }
 
   function loadVersion() {
@@ -61,6 +65,18 @@ document.addEventListener('DOMContentLoaded', () => {
   function toggleSection(button, section, label) {
     const isOpen = section.classList.toggle('is-open');
     button.textContent = isOpen ? `Hide ${label}` : label;
+  }
+
+  function sendMessageSafe(message, callback) {
+    chrome.runtime.sendMessage(message, (response) => {
+      if (chrome.runtime.lastError) {
+        console.warn('Message failed:', chrome.runtime.lastError.message);
+        return;
+      }
+      if (callback) {
+        callback(response);
+      }
+    });
   }
 
   function getRequestHost(request) {
@@ -180,7 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
     deleteButton.title = 'Remove this request';
     deleteButton.setAttribute('aria-label', 'Remove this request');
     deleteButton.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ action: "deleteRequest", index: parseInt(requestItem.dataset.index, 10) }, (res) => {
+      sendMessageSafe({ action: "deleteRequest", index: parseInt(requestItem.dataset.index, 10) }, (res) => {
         if (res.success) {
           displayRequests();
         } else {
@@ -312,14 +328,26 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderHostList(requests, hosts, favorites) {
     hostList.innerHTML = '';
 
-    const visibleHosts = showFavoritesOnly
-      ? hosts.filter((host) => favorites && favorites.has(host))
-      : hosts;
+    const normalizedSearch = hostSearchTerm.trim().toLowerCase();
+    const visibleHosts = hosts.filter((host) => {
+      const isFavorite = favorites && favorites.has(host);
+      if (showFavoritesOnly && !isFavorite) {
+        return false;
+      }
+      if (!normalizedSearch) {
+        return true;
+      }
+      return host.toLowerCase().includes(normalizedSearch);
+    });
 
     if (!visibleHosts || visibleHosts.length === 0) {
-      hostList.innerHTML = showFavoritesOnly
-        ? '<div class="empty-state">No favorite hosts yet.</div>'
-        : '<div class="empty-state">No hosts detected yet.</div>';
+      if (hosts.length > 0 && hostSearchTerm.trim()) {
+        hostList.innerHTML = '<div class="empty-state">No hosts match your search.</div>';
+      } else if (showFavoritesOnly) {
+        hostList.innerHTML = '<div class="empty-state">No favorite hosts yet.</div>';
+      } else {
+        hostList.innerHTML = '<div class="empty-state">No hosts detected yet.</div>';
+      }
       return;
     }
 
@@ -362,7 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : '<i class="fa-regular fa-star" aria-hidden="true"></i>';
         hostFavorite.addEventListener('click', (event) => {
           event.stopPropagation();
-          chrome.runtime.sendMessage({ action: "toggleFavorite", host }, (res) => {
+          sendMessageSafe({ action: "toggleFavorite", host }, (res) => {
             if (res && res.success) {
               displayRequests();
             }
@@ -433,7 +461,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hostDelete.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
         hostDelete.addEventListener('click', (event) => {
           event.stopPropagation();
-          chrome.runtime.sendMessage({ action: "deleteHost", host }, (res) => {
+          sendMessageSafe({ action: "deleteHost", host }, (res) => {
             if (res && res.success) {
               showToast('Host removed');
               displayRequests();
@@ -493,7 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function displayRequests() {
-    chrome.runtime.sendMessage({ action: "getHostData" }, (response) => {
+    sendMessageSafe({ action: "getHostData" }, (response) => {
       const requests = response && response.requests ? response.requests : [];
       const hosts = response && response.hosts ? response.hosts : [];
       const favorites = new Set(response && response.favorites ? response.favorites : []);
@@ -731,7 +759,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   exportSwaggerButton.addEventListener('click', () => {
-    chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
+    sendMessageSafe({ action: "getRequests" }, (response) => {
       if (response && response.requests && response.requests.length > 0) {
         const swaggerCollection = createSwaggerJson(response.requests);
         const jsonString = JSON.stringify(swaggerCollection, null, 2);
@@ -750,7 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   exportButton.addEventListener('click', () => {
-    chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
+    sendMessageSafe({ action: "getRequests" }, (response) => {
       if (response && response.requests && response.requests.length > 0) {
         const postmanCollection = createPostmanCollection(response.requests);
         const jsonString = JSON.stringify(postmanCollection, null, 2);
@@ -782,9 +810,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (hostSearch) {
+    hostSearch.addEventListener('input', () => {
+      hostSearchTerm = hostSearch.value || '';
+      displayRequests();
+    });
+  }
+
   clearButton.addEventListener('click', () => {
     if (confirm('Are you sure you want to clear all captured requests?')) {
-      chrome.runtime.sendMessage({ action: "clearRequests" }, (response) => {
+      sendMessageSafe({ action: "clearRequests" }, (response) => {
         if (response.success) {
           displayRequests();
           alert('All captured requests cleared!');
@@ -802,3 +837,4 @@ document.addEventListener('DOMContentLoaded', () => {
   loadVersion();
   displayRequests();
 });
+

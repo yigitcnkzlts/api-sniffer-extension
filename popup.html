@@ -16,7 +16,7 @@
         <img src="./logo.png" alt="Apifort API Recorder">
         <div>
           <div class="brand-title">APIFORT</div>
-          <div class="brand-sub">API Recorder</div>
+          <div class="brand-sub">API Recorder, Favorite Hosts and Track Requests</div>
         </div>
         <span class="version-pill" id="versionPill">v1.0.0</span>
       </div>
@@ -49,17 +49,23 @@
     </section>
 
     <section class="requests">
-      <div class="requests-header" id="hostHeader">
-        <div class="chips">
-          <!-- <span class="chip">OAS</span> -->
-          <span class="chip" id="requestCountChip">JSON (0)</span>
+      <div class="requests-header is-stacked" id="hostHeader">
+        <div class="host-header-row">
+          <div class="host-header-actions">
+            <button class="filter-toggle" id="favoriteFilter" type="button" aria-pressed="false" title="Show favorites only">
+              <i class="fa-solid fa-star" aria-hidden="true"></i>
+              Favorites
+            </button>
+          </div>
+          <div class="host-header-actions">
+            <input class="host-search" id="hostSearch" type="search" placeholder="Search hosts" aria-label="Search hosts">
+          </div>
         </div>
-        <div class="host-header-actions">
-          <button class="filter-toggle" id="favoriteFilter" type="button" aria-pressed="false" title="Show favorites only">
-            <i class="fa-solid fa-star" aria-hidden="true"></i>
-            Favorites
-          </button>
+        <div class="host-header-title">
           <div class="requests-title">Captured Hosts</div>
+          <span class="info-tip" title="Only favorited hosts are tracked and included in exports.">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          </span>
         </div>
       </div>
       <div id="hostList" class="requests-list"></div>
@@ -79,6 +85,3 @@
 </body>
 
 </html>
-
-
-
