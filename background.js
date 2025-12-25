@@ -1,10 +1,21 @@
 let capturedRequests = [];
+let favoriteHosts = new Set();
+let seenHosts = new Set();
 
 if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((error) => {
     console.warn("Failed to set side panel behavior:", error);
   });
 }
+
+chrome.storage.local.get(["favoriteHosts", "seenHosts"], (data) => {
+  if (Array.isArray(data.favoriteHosts)) {
+    favoriteHosts = new Set(data.favoriteHosts);
+  }
+  if (Array.isArray(data.seenHosts)) {
+    seenHosts = new Set(data.seenHosts);
+  }
+});
 
 function notifyRequestsUpdated() {
   try {
@@ -14,6 +25,21 @@ function notifyRequestsUpdated() {
     }
   } catch (error) {
     // Ignore when no receiver is available (e.g., side panel closed).
+  }
+}
+
+function saveHostState() {
+  chrome.storage.local.set({
+    favoriteHosts: Array.from(favoriteHosts),
+    seenHosts: Array.from(seenHosts)
+  });
+}
+
+function getHostFromUrl(url) {
+  try {
+    return new URL(url).host;
+  } catch (error) {
+    return null;
   }
 }
 // Filtreleme için regex deseni ve dosya uzantıları listesi
@@ -60,6 +86,19 @@ chrome.webRequest.onBeforeRequest.addListener(
     if (details.type === "xmlhttprequest" || details.type === "fetch" || details.type === "other") {
       if (shouldExcludeUrl(details.url)) {
         // console.log("Excluded URL based on filter:", details.url);
+        return;
+      }
+      const requestHost = getHostFromUrl(details.url);
+      if (requestHost) {
+        if (!seenHosts.has(requestHost)) {
+          seenHosts.add(requestHost);
+          saveHostState();
+          notifyRequestsUpdated();
+        }
+        if (!favoriteHosts.has(requestHost)) {
+          return;
+        }
+      } else {
         return;
       }
       if (isUrlAlreadyCaptured(details.url)) {
@@ -144,7 +183,13 @@ function getCapturedRequests() {
 
 // Popup'tan gelen mesajları dinleme (TEK BİR ADET OLMALI VE TÜM LOGİĞİ İÇERMELİ)
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === "getRequests") {
+  if (message.action === "getHostData") {
+    sendResponse({
+      requests: getCapturedRequests(),
+      hosts: Array.from(seenHosts),
+      favorites: Array.from(favoriteHosts)
+    });
+  } else if (message.action === "getRequests") {
     sendResponse({ requests: getCapturedRequests() });
   } else if (message.action === "clearRequests") {
     capturedRequests = [];
@@ -161,6 +206,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: false, error: "Invalid index" });
       // console.error("Attempted to delete request with invalid index:", indexToDelete);
     }
+  } else if (message.action === "toggleFavorite") {
+    const host = message.host;
+    if (!host) {
+      sendResponse({ success: false, error: "Missing host" });
+      return;
+    }
+    if (favoriteHosts.has(host)) {
+      favoriteHosts.delete(host);
+      capturedRequests = capturedRequests.filter((req) => getHostFromUrl(req.url) !== host);
+    } else {
+      favoriteHosts.add(host);
+    }
+    seenHosts.add(host);
+    saveHostState();
+    sendResponse({ success: true, favorites: Array.from(favoriteHosts) });
+    notifyRequestsUpdated();
   } else if (message.action === "deleteHost") {
     const hostToDelete = message.host;
     if (!hostToDelete) {
@@ -174,6 +235,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
       }
     });
+    favoriteHosts.delete(hostToDelete);
+    seenHosts.delete(hostToDelete);
+    saveHostState();
     sendResponse({ success: true });
     notifyRequestsUpdated();
   }

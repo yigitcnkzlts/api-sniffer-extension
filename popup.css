@@ -166,6 +166,37 @@ body {
   margin-bottom: 12px;
 }
 
+.host-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.filter-toggle {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--primary-dark);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.filter-toggle i {
+  font-size: 12px;
+  line-height: 1;
+  color: #f0a400;
+}
+
+.filter-toggle.is-active {
+  background: #fff4d6;
+  border-color: #f3d08a;
+}
+
 .requests-header.is-hidden,
 .requests-list.is-hidden {
   display: none;
@@ -254,6 +285,29 @@ body {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.host-favorite {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: #f0a400;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.host-favorite:hover {
+  background: #fff4d6;
+}
+
+.host-favorite i {
+  font-size: 12px;
+  line-height: 1;
 }
 
 .host-copy:hover {

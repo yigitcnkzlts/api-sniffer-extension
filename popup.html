@@ -54,7 +54,13 @@
           <!-- <span class="chip">OAS</span> -->
           <span class="chip" id="requestCountChip">JSON (0)</span>
         </div>
-        <div class="requests-title">Captured Hosts</div>
+        <div class="host-header-actions">
+          <button class="filter-toggle" id="favoriteFilter" type="button" aria-pressed="false" title="Show favorites only">
+            <i class="fa-solid fa-star" aria-hidden="true"></i>
+            Favorites
+          </button>
+          <div class="requests-title">Captured Hosts</div>
+        </div>
       </div>
       <div id="hostList" class="requests-list"></div>
 
@@ -73,7 +79,6 @@
 </body>
 
 </html>
-
 
 
 

@@ -7,7 +7,8 @@
     "activeTab",
     "webRequest",
     "downloads",
-    "sidePanel"
+    "sidePanel",
+    "storage"
   ],
   "host_permissions": [
     "<all_urls>"

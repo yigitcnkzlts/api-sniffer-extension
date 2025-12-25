@@ -13,9 +13,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const endpointCount = document.getElementById('endpointCount');
   const requestCountChip = document.getElementById('requestCountChip');
   const versionPill = document.getElementById('versionPill');
+  const favoriteFilter = document.getElementById('favoriteFilter');
   let selectedHost = null;
+  let showFavoritesOnly = false;
 
-  function updateStats(requests) {
+  function updateStats(requests, favoriteHosts) {
     const hostSet = new Set();
     const endpointSet = new Set();
 
@@ -30,7 +32,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     requestCount.textContent = requests.length;
-    hostCount.textContent = hostSet.size;
+    if (favoriteHosts) {
+      hostCount.textContent = favoriteHosts.size;
+    } else {
+      hostCount.textContent = hostSet.size;
+    }
     endpointCount.textContent = endpointSet.size;
     requestCountChip.textContent = `JSON (${requests.length})`;
   }
@@ -303,11 +309,17 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast('Postman export started');
   }
 
-  function renderHostList(requests) {
+  function renderHostList(requests, hosts, favorites) {
     hostList.innerHTML = '';
 
-    if (requests.length === 0) {
-      hostList.innerHTML = '<div class="empty-state">No requests captured yet.</div>';
+    const visibleHosts = showFavoritesOnly
+      ? hosts.filter((host) => favorites && favorites.has(host))
+      : hosts;
+
+    if (!visibleHosts || visibleHosts.length === 0) {
+      hostList.innerHTML = showFavoritesOnly
+        ? '<div class="empty-state">No favorite hosts yet.</div>'
+        : '<div class="empty-state">No hosts detected yet.</div>';
       return;
     }
 
@@ -318,9 +330,20 @@ document.addEventListener('DOMContentLoaded', () => {
       hostMap.set(host, current + 1);
     });
 
-    Array.from(hostMap.entries())
-      .sort((a, b) => b[1] - a[1])
-      .forEach(([host, count]) => {
+    const hostItems = visibleHosts.map((host) => ({
+      host,
+      count: hostMap.get(host) || 0,
+      isFavorite: favorites ? favorites.has(host) : false
+    }));
+
+    hostItems
+      .sort((a, b) => {
+        if (a.isFavorite !== b.isFavorite) {
+          return a.isFavorite ? -1 : 1;
+        }
+        return b.count - a.count;
+      })
+      .forEach(({ host, count, isFavorite }) => {
         const hostItem = document.createElement('div');
         hostItem.className = 'host-item';
         hostItem.dataset.host = host;
@@ -328,6 +351,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const hostLeft = document.createElement('div');
         hostLeft.className = 'host-left';
+
+        const hostFavorite = document.createElement('button');
+        hostFavorite.type = 'button';
+        hostFavorite.className = 'host-favorite';
+        hostFavorite.title = isFavorite ? 'Unfavorite host' : 'Favorite host';
+        hostFavorite.setAttribute('aria-label', hostFavorite.title);
+        hostFavorite.innerHTML = isFavorite
+          ? '<i class="fa-solid fa-star" aria-hidden="true"></i>'
+          : '<i class="fa-regular fa-star" aria-hidden="true"></i>';
+        hostFavorite.addEventListener('click', (event) => {
+          event.stopPropagation();
+          chrome.runtime.sendMessage({ action: "toggleFavorite", host }, (res) => {
+            if (res && res.success) {
+              displayRequests();
+            }
+          });
+        });
 
         const hostCopy = document.createElement('button');
         hostCopy.type = 'button';
@@ -345,6 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hostName.textContent = host;
         hostName.title = host;
 
+        hostLeft.appendChild(hostFavorite);
         hostLeft.appendChild(hostCopy);
         hostLeft.appendChild(hostName);
 
@@ -405,6 +446,10 @@ document.addEventListener('DOMContentLoaded', () => {
         hostItem.appendChild(hostDelete);
 
         hostItem.addEventListener('click', () => {
+          if (!isFavorite) {
+            showToast('Only favorites are tracked');
+            return;
+          }
           selectedHost = host;
           displayRequests();
         });
@@ -412,6 +457,10 @@ document.addEventListener('DOMContentLoaded', () => {
         hostItem.addEventListener('keydown', (event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
+            if (!isFavorite) {
+              showToast('Only favorites are tracked');
+              return;
+            }
             selectedHost = host;
             displayRequests();
           }
@@ -444,12 +493,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function displayRequests() {
-    chrome.runtime.sendMessage({ action: "getRequests" }, (response) => {
+    chrome.runtime.sendMessage({ action: "getHostData" }, (response) => {
       const requests = response && response.requests ? response.requests : [];
-      updateStats(requests);
+      const hosts = response && response.hosts ? response.hosts : [];
+      const favorites = new Set(response && response.favorites ? response.favorites : []);
 
-      const knownHosts = new Set(requests.map((req) => getRequestHost(req)));
-      if (selectedHost && !knownHosts.has(selectedHost)) {
+      updateStats(requests, favorites);
+
+      if (selectedHost && !favorites.has(selectedHost)) {
         selectedHost = null;
       }
 
@@ -458,7 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderApiList(requests);
       } else {
         showHostView();
-        renderHostList(requests);
+        renderHostList(requests, hosts, favorites);
       }
     });
   }
@@ -721,6 +772,15 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedHost = null;
     displayRequests();
   });
+
+  if (favoriteFilter) {
+    favoriteFilter.addEventListener('click', () => {
+      showFavoritesOnly = !showFavoritesOnly;
+      favoriteFilter.classList.toggle('is-active', showFavoritesOnly);
+      favoriteFilter.setAttribute('aria-pressed', showFavoritesOnly ? 'true' : 'false');
+      displayRequests();
+    });
+  }
 
   clearButton.addEventListener('click', () => {
     if (confirm('Are you sure you want to clear all captured requests?')) {
