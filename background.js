@@ -195,6 +195,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ requests: getCapturedRequests() });
     } else if (message.action === "clearRequests") {
       capturedRequests = [];
+      favoriteHosts = new Set();
+      seenHosts = new Set();
+      saveHostState();
       sendResponse({ success: true });
       notifyRequestsUpdated();
     } else if (message.action === "deleteRequest") {
