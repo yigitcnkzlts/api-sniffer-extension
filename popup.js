@@ -645,7 +645,7 @@ document.addEventListener('DOMContentLoaded', () => {
         version: "1.0.0"
       },
       tags: Array.from(tagSet).map((tagName) => ({ name: tagName })),
-      servers: [{ url: "/", description: "Base URL" }],
+      servers: buildSwaggerServers(requests),
       paths: paths,
       components: {
         securitySchemes: {
@@ -660,6 +660,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
     return swaggerJson;
   }
+
+  function buildSwaggerServers(requests) {
+    const hostMap = new Map();
+
+    requests.forEach((req) => {
+      try {
+        const urlObj = new URL(req.url);
+        if (!urlObj.host) {
+          return;
+        }
+
+        if (!hostMap.has(urlObj.host)) {
+          hostMap.set(urlObj.host, { protocols: new Set(), paths: [] });
+        }
+
+        const entry = hostMap.get(urlObj.host);
+        entry.protocols.add(urlObj.protocol.replace(':', ''));
+        entry.paths.push(urlObj.pathname || '/');
+      } catch (error) {
+        return;
+      }
+    });
+
+    if (hostMap.size === 0) {
+      return [{ url: "/", description: "Base URL" }];
+    }
+
+    const servers = [];
+    hostMap.forEach((entry, host) => {
+      const protocol = entry.protocols.has('https')
+        ? 'https'
+        : (entry.protocols.values().next().value || 'https');
+      const url = `${protocol}://${host}`;
+      servers.push({ url, description: host });
+    });
+
+    return servers;
+  }
+
 
   function createPostmanCollection(requests) {
     const hostMap = new Map();
