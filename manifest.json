@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Apifort API Recorder TEST",
+  "name": "Apifort API Recorder",
   "version": "1.2",
   "description": "The fastest way to discover APIs. Listens for fetch/XHR requests in the active tab and exports them as a Postman collection.",
   "permissions": [
