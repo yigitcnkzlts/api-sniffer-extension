@@ -208,6 +208,27 @@ body {
   outline: none;
 }
 
+.endpoint-search {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 11px;
+  width: 160px;
+  outline: none;
+  margin-left: auto;
+}
+
+.endpoint-search::placeholder {
+  color: var(--muted);
+}
+
+.endpoint-search:focus {
+  border-color: rgba(23, 65, 255, 0.5);
+  box-shadow: 0 0 0 3px rgba(23, 65, 255, 0.15);
+}
+
 .host-search::placeholder {
   color: var(--muted);
 }

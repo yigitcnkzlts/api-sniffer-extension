@@ -15,9 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const versionPill = document.getElementById('versionPill');
   const favoriteFilter = document.getElementById('favoriteFilter');
   const hostSearch = document.getElementById('hostSearch');
+  const endpointSearch = document.getElementById('endpointSearch');
   let selectedHost = null;
   let showFavoritesOnly = false;
   let hostSearchTerm = '';
+  let endpointSearchTerm = '';
 
   function updateStats(requests, favoriteHosts) {
     const hostSet = new Set();
@@ -562,12 +564,34 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderApiList(requests) {
     apiList.innerHTML = '';
 
+    const normalizedSearch = endpointSearchTerm.trim().toLowerCase();
     const filtered = requests
       .map((req, index) => ({ req, index }))
-      .filter((item) => getRequestHost(item.req) === selectedHost);
+      .filter((item) => getRequestHost(item.req) === selectedHost)
+      .filter((item) => {
+        if (!normalizedSearch) {
+          return true;
+        }
+        let urlObj;
+        try {
+          urlObj = new URL(item.req.url);
+        } catch (error) {
+          urlObj = { pathname: item.req.url };
+        }
+        const path = (urlObj.pathname || '').toLowerCase();
+        const fullUrl = (item.req.url || '').toLowerCase();
+        const method = (item.req.method || '').toLowerCase();
+        return path.includes(normalizedSearch)
+          || fullUrl.includes(normalizedSearch)
+          || method.includes(normalizedSearch);
+      });
 
     if (filtered.length === 0) {
-      apiList.innerHTML = '<div class="empty-state">No requests for this host yet.</div>';
+      if (endpointSearchTerm.trim()) {
+        apiList.innerHTML = '<div class="empty-state">No endpoints match your search.</div>';
+      } else {
+        apiList.innerHTML = '<div class="empty-state">No requests for this host yet.</div>';
+      }
       return;
     }
 
@@ -909,6 +933,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (hostSearch) {
     hostSearch.addEventListener('input', () => {
       hostSearchTerm = hostSearch.value || '';
+      displayRequests();
+    });
+  }
+
+  if (endpointSearch) {
+    endpointSearch.addEventListener('input', () => {
+      endpointSearchTerm = endpointSearch.value || '';
       displayRequests();
     });
   }
