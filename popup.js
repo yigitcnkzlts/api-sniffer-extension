@@ -175,6 +175,79 @@ document.addEventListener('DOMContentLoaded', () => {
     copyTextToClipboard(url, 'URL copied');
   }
 
+  function escapeForSingleQuotes(value) {
+    return String(value).replace(/'/g, `'\\''`);
+  }
+
+  function escapeForPowerShell(value) {
+    return String(value)
+      .replace(/`/g, '``')
+      .replace(/\$/g, '`$')
+      .replace(/"/g, '`"');
+  }
+
+  function buildBashCurlCommand(req) {
+    const parts = ['curl', '-X', req.method];
+    const url = req.url || '';
+    parts.push(`'${escapeForSingleQuotes(url)}'`);
+
+    if (req.headers && Object.keys(req.headers).length > 0) {
+      Object.keys(req.headers).forEach((key) => {
+        const headerValue = req.headers[key];
+        parts.push('-H');
+        parts.push(`'${escapeForSingleQuotes(`${key}: ${headerValue}`)}'`);
+      });
+    }
+
+    if (req.postData) {
+      let body = '';
+      if (typeof req.postData === 'string') {
+        body = req.postData;
+      } else {
+        try {
+          body = JSON.stringify(req.postData);
+        } catch (error) {
+          body = String(req.postData);
+        }
+      }
+      parts.push('--data-raw');
+      parts.push(`'${escapeForSingleQuotes(body)}'`);
+    }
+
+    return parts.join(' ');
+  }
+
+  function buildPowerShellCurlCommand(req) {
+    const parts = ['curl.exe', '-X', `"${escapeForPowerShell(req.method)}"`];
+    const url = req.url || '';
+    parts.push(`"${escapeForPowerShell(url)}"`);
+
+    if (req.headers && Object.keys(req.headers).length > 0) {
+      Object.keys(req.headers).forEach((key) => {
+        const headerValue = req.headers[key];
+        parts.push('-H');
+        parts.push(`"${escapeForPowerShell(`${key}: ${headerValue}`)}"`);
+      });
+    }
+
+    if (req.postData) {
+      let body = '';
+      if (typeof req.postData === 'string') {
+        body = req.postData;
+      } else {
+        try {
+          body = JSON.stringify(req.postData);
+        } catch (error) {
+          body = String(req.postData);
+        }
+      }
+      parts.push('--data-raw');
+      parts.push(`"${escapeForPowerShell(body)}"`);
+    }
+
+    return parts.join(' ');
+  }
+
   function buildRequestItem(req, index) {
     const requestItem = document.createElement('div');
     requestItem.className = 'request-item';
@@ -320,6 +393,114 @@ document.addEventListener('DOMContentLoaded', () => {
       toggles.appendChild(payloadToggle);
       detailSections.push(payloadContent);
     }
+
+    const curlToggle = document.createElement('button');
+    curlToggle.type = 'button';
+    curlToggle.className = 'toggle-button';
+    curlToggle.setAttribute('aria-expanded', 'false');
+    curlToggle.innerHTML = '<span>cURL</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
+
+    const curlContent = document.createElement('div');
+    curlContent.className = 'curl-content';
+
+    const curlTabs = document.createElement('div');
+    curlTabs.className = 'curl-tabs';
+
+    const bashTab = document.createElement('button');
+    bashTab.type = 'button';
+    bashTab.className = 'curl-tab is-active';
+    bashTab.textContent = 'Bash/macOS';
+    bashTab.dataset.target = 'bash';
+
+    const winTab = document.createElement('button');
+    winTab.type = 'button';
+    winTab.className = 'curl-tab';
+    winTab.textContent = 'Windows';
+    winTab.dataset.target = 'win';
+
+    curlTabs.appendChild(bashTab);
+    curlTabs.appendChild(winTab);
+
+    const bashCommand = buildBashCurlCommand(req);
+    const winCommand = buildPowerShellCurlCommand(req);
+
+    const bashPanel = document.createElement('div');
+    bashPanel.className = 'curl-panel is-active';
+    bashPanel.dataset.panel = 'bash';
+
+    const bashHeader = document.createElement('div');
+    bashHeader.className = 'curl-header';
+
+    const bashTitle = document.createElement('span');
+    bashTitle.textContent = 'cURL (Bash)';
+
+    const bashCopy = document.createElement('button');
+    bashCopy.type = 'button';
+    bashCopy.className = 'curl-copy';
+    bashCopy.title = 'Copy Bash cURL';
+    bashCopy.setAttribute('aria-label', 'Copy Bash cURL');
+    bashCopy.innerHTML = '<i class="fa-solid fa-copy" aria-hidden="true"></i>';
+    bashCopy.addEventListener('click', () => {
+      copyTextToClipboard(bashCommand, 'cURL copied');
+    });
+
+    bashHeader.appendChild(bashTitle);
+    bashHeader.appendChild(bashCopy);
+
+    const bashPre = document.createElement('pre');
+    bashPre.className = 'curl-command';
+    bashPre.textContent = bashCommand;
+
+    bashPanel.appendChild(bashHeader);
+    bashPanel.appendChild(bashPre);
+
+    const winPanel = document.createElement('div');
+    winPanel.className = 'curl-panel';
+    winPanel.dataset.panel = 'win';
+
+    const winHeader = document.createElement('div');
+    winHeader.className = 'curl-header';
+
+    const winTitle = document.createElement('span');
+    winTitle.textContent = 'cURL (Windows)';
+
+    const winCopy = document.createElement('button');
+    winCopy.type = 'button';
+    winCopy.className = 'curl-copy';
+    winCopy.title = 'Copy Win cURL';
+    winCopy.setAttribute('aria-label', 'Copy Win cURL');
+    winCopy.innerHTML = '<i class="fa-solid fa-copy" aria-hidden="true"></i>';
+    winCopy.addEventListener('click', () => {
+      copyTextToClipboard(winCommand, 'cURL copied');
+    });
+
+    winHeader.appendChild(winTitle);
+    winHeader.appendChild(winCopy);
+
+    const winPre = document.createElement('pre');
+    winPre.className = 'curl-command';
+    winPre.textContent = winCommand;
+
+    winPanel.appendChild(winHeader);
+    winPanel.appendChild(winPre);
+
+    curlTabs.addEventListener('click', (event) => {
+      const target = event.target.closest('.curl-tab');
+      if (!target) {
+        return;
+      }
+      const tabKey = target.dataset.target;
+      [bashTab, winTab].forEach((tab) => tab.classList.toggle('is-active', tab.dataset.target === tabKey));
+      [bashPanel, winPanel].forEach((panel) => panel.classList.toggle('is-active', panel.dataset.panel === tabKey));
+    });
+
+    curlContent.appendChild(curlTabs);
+    curlContent.appendChild(bashPanel);
+    curlContent.appendChild(winPanel);
+
+    toggleItems.push({ button: curlToggle, section: curlContent });
+    toggles.appendChild(curlToggle);
+    detailSections.push(curlContent);
 
     if (toggles.children.length > 0) {
       requestItem.appendChild(toggles);
