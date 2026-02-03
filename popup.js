@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateStats(requests, favoriteHosts) {
     const hostSet = new Set();
     const endpointSet = new Set();
+    let totalCount = 0;
 
     requests.forEach((req) => {
       try {
@@ -31,9 +32,10 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (error) {
         endpointSet.add(req.url);
       }
+      totalCount += req.count || 1;
     });
 
-    requestCount.textContent = requests.length;
+    requestCount.textContent = totalCount;
     if (favoriteHosts) {
       hostCount.textContent = favoriteHosts.size;
     } else {
@@ -41,7 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     endpointCount.textContent = endpointSet.size;
     if (requestCountChip) {
-      requestCountChip.textContent = `JSON (${requests.length})`;
+      requestCountChip.textContent = `JSON (${totalCount})`;
     }
   }
 
@@ -206,8 +208,17 @@ document.addEventListener('DOMContentLoaded', () => {
     urlBlock.appendChild(pathText);
     urlBlock.appendChild(hostText);
     mainRow.appendChild(methodPill);
+
     mainRow.appendChild(urlBlock);
     requestItem.appendChild(mainRow);
+
+    if (req.count && req.count > 1) {
+      const countPill = document.createElement('span');
+      countPill.className = 'request-count';
+      countPill.textContent = `x${req.count}`;
+      countPill.title = 'Same request captured multiple times';
+      requestItem.appendChild(countPill);
+    }
 
     const deleteButton = document.createElement('button');
     deleteButton.className = 'delete-button';
@@ -401,7 +412,7 @@ document.addEventListener('DOMContentLoaded', () => {
     requests.forEach((req) => {
       const host = getRequestHost(req);
       const current = hostMap.get(host) || 0;
-      hostMap.set(host, current + 1);
+      hostMap.set(host, current + (req.count || 1));
     });
 
     const hostItems = visibleHosts.map((host) => ({
@@ -922,4 +933,3 @@ document.addEventListener('DOMContentLoaded', () => {
   loadVersion();
   displayRequests();
 });
-
