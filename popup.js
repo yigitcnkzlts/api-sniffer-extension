@@ -62,9 +62,16 @@ document.addEventListener('DOMContentLoaded', () => {
       });
   }
 
-  function toggleSection(button, section, label) {
-    const isOpen = section.classList.toggle('is-open');
-    button.textContent = isOpen ? `Hide ${label}` : label;
+  function closeToggleItem(item) {
+    item.section.classList.remove('is-open');
+    item.button.classList.remove('is-active');
+    item.button.setAttribute('aria-expanded', 'false');
+  }
+
+  function openToggleItem(item) {
+    item.section.classList.add('is-open');
+    item.button.classList.add('is-active');
+    item.button.setAttribute('aria-expanded', 'true');
   }
 
   function sendMessageSafe(message, callback) {
@@ -222,12 +229,13 @@ document.addEventListener('DOMContentLoaded', () => {
     toggles.className = 'request-toggles';
 
     const detailSections = [];
+    const toggleItems = [];
 
     const copyToggle = document.createElement('button');
     copyToggle.type = 'button';
     copyToggle.className = 'toggle-button toggle-copy';
-    copyToggle.title = 'Copy full URL';
-    copyToggle.setAttribute('aria-label', 'Copy full URL');
+    copyToggle.title = 'Copy URL';
+    copyToggle.setAttribute('aria-label', 'Copy URL');
     copyToggle.innerHTML = '<i class="fa-solid fa-copy" aria-hidden="true"></i>';
     copyToggle.addEventListener('click', () => {
       copyRequestUrlToClipboard(req.url);
@@ -238,7 +246,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const queryParamsToggle = document.createElement('button');
       queryParamsToggle.type = 'button';
       queryParamsToggle.className = 'toggle-button';
-      queryParamsToggle.textContent = 'Query Params';
+      queryParamsToggle.setAttribute('aria-expanded', 'false');
+      queryParamsToggle.innerHTML = '<span>Query Params</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
 
       const queryParamsContent = document.createElement('div');
       queryParamsContent.className = 'request-headers';
@@ -248,9 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
         queryParamsContent.appendChild(p);
       }
 
-      queryParamsToggle.addEventListener('click', () => {
-        toggleSection(queryParamsToggle, queryParamsContent, 'Query Params');
-      });
+      toggleItems.push({ button: queryParamsToggle, section: queryParamsContent });
 
       toggles.appendChild(queryParamsToggle);
       detailSections.push(queryParamsContent);
@@ -260,7 +267,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const headersToggle = document.createElement('button');
       headersToggle.type = 'button';
       headersToggle.className = 'toggle-button';
-      headersToggle.textContent = 'Headers';
+      headersToggle.setAttribute('aria-expanded', 'false');
+      headersToggle.innerHTML = '<span>Headers</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
 
       const headersContent = document.createElement('div');
       headersContent.className = 'request-headers';
@@ -270,9 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
         headersContent.appendChild(p);
       }
 
-      headersToggle.addEventListener('click', () => {
-        toggleSection(headersToggle, headersContent, 'Headers');
-      });
+      toggleItems.push({ button: headersToggle, section: headersContent });
 
       toggles.appendChild(headersToggle);
       detailSections.push(headersContent);
@@ -282,7 +288,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const payloadToggle = document.createElement('button');
       payloadToggle.type = 'button';
       payloadToggle.className = 'toggle-button';
-      payloadToggle.textContent = 'Payload';
+      payloadToggle.setAttribute('aria-expanded', 'false');
+      payloadToggle.innerHTML = '<span>Payload</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
 
       const payloadContent = document.createElement('div');
       payloadContent.className = 'payload-content';
@@ -295,9 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       payloadContent.textContent = payloadText;
 
-      payloadToggle.addEventListener('click', () => {
-        toggleSection(payloadToggle, payloadContent, 'Payload');
-      });
+      toggleItems.push({ button: payloadToggle, section: payloadContent });
 
       toggles.appendChild(payloadToggle);
       detailSections.push(payloadContent);
@@ -305,6 +310,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (toggles.children.length > 0) {
       requestItem.appendChild(toggles);
+    }
+
+    if (toggleItems.length > 0) {
+      toggleItems.forEach((item) => {
+        item.button.addEventListener('click', () => {
+          const isOpen = item.section.classList.contains('is-open');
+          toggleItems.forEach((otherItem) => closeToggleItem(otherItem));
+          if (!isOpen) {
+            openToggleItem(item);
+          }
+        });
+      });
     }
 
     detailSections.forEach((section) => {
