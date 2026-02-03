@@ -126,22 +126,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 1500);
   }
 
-  function copyHostToClipboard(host) {
-    if (!host) {
+  function copyTextToClipboard(text, successMessage) {
+    if (!text) {
       return;
     }
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(host)
+      navigator.clipboard.writeText(text)
         .then(() => {
-          showToast('Host copied');
+          if (successMessage) {
+            showToast(successMessage);
+          }
         })
         .catch(() => {});
       return;
     }
 
     const textarea = document.createElement('textarea');
-    textarea.value = host;
+    textarea.value = text;
     textarea.setAttribute('readonly', '');
     textarea.style.position = 'absolute';
     textarea.style.left = '-9999px';
@@ -149,7 +151,17 @@ document.addEventListener('DOMContentLoaded', () => {
     textarea.select();
     document.execCommand('copy');
     document.body.removeChild(textarea);
-    showToast('Host copied');
+    if (successMessage) {
+      showToast(successMessage);
+    }
+  }
+
+  function copyHostToClipboard(host) {
+    copyTextToClipboard(host, 'Host copied');
+  }
+
+  function copyRequestUrlToClipboard(url) {
+    copyTextToClipboard(url, 'URL copied');
   }
 
   function buildRequestItem(req, index) {
@@ -209,6 +221,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const toggles = document.createElement('div');
     toggles.className = 'request-toggles';
 
+    const detailSections = [];
+
+    const copyToggle = document.createElement('button');
+    copyToggle.type = 'button';
+    copyToggle.className = 'toggle-button toggle-copy';
+    copyToggle.title = 'Copy full URL';
+    copyToggle.setAttribute('aria-label', 'Copy full URL');
+    copyToggle.innerHTML = '<i class="fa-solid fa-copy" aria-hidden="true"></i>';
+    copyToggle.addEventListener('click', () => {
+      copyRequestUrlToClipboard(req.url);
+    });
+    toggles.appendChild(copyToggle);
+
     if (Object.keys(req.queryParams).length > 0) {
       const queryParamsToggle = document.createElement('button');
       queryParamsToggle.type = 'button';
@@ -228,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       toggles.appendChild(queryParamsToggle);
-      requestItem.appendChild(queryParamsContent);
+      detailSections.push(queryParamsContent);
     }
 
     if (Object.keys(req.headers).length > 0) {
@@ -250,7 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       toggles.appendChild(headersToggle);
-      requestItem.appendChild(headersContent);
+      detailSections.push(headersContent);
     }
 
     if (req.postData) {
@@ -275,12 +300,16 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       toggles.appendChild(payloadToggle);
-      requestItem.appendChild(payloadContent);
+      detailSections.push(payloadContent);
     }
 
     if (toggles.children.length > 0) {
       requestItem.appendChild(toggles);
     }
+
+    detailSections.forEach((section) => {
+      requestItem.appendChild(section);
+    });
 
     return requestItem;
   }
