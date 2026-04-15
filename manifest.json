@@ -1,11 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Apifort API Recorder",
-  "version": "1.0",
-  "description": "Aktif sekmedeki fetch/XHR isteklerini dinler ve Postman koleksiyonu olarak dışa aktarır.",
+  "version": "1.4",
+  "description": "The fastest way to discover APIs. Listens for fetch/XHR requests in the active tab and exports them as a Postman collection.",
   "permissions": [
     "webRequest",
-    "downloads"
+    "downloads",
+    "sidePanel",
+    "storage"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -13,8 +15,10 @@
   "background": {
     "service_worker": "background.js"
   },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
   "action": {
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icon.png",
       "48": "icon.png",
@@ -27,3 +31,4 @@
     "128": "icon.png"
   }
 }
+

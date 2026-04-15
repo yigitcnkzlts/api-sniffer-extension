@@ -5,159 +5,83 @@
   <meta charset="UTF-8">
   <title>Apifort API Recorder</title>
   <link href="./output.css" rel="stylesheet">
-  <style>
-    body {
-      font-family: sans-serif;
-      width: 800px;
-      padding: 10px;
-    }
-
-    .logo {
-      width: 70px;
-    }
-
-    button {
-      margin: 5px 0;
-      padding: 8px 15px;
-      cursor: pointer;
-    }
-
-    #requestsList {
-      max-height: 300px;
-      overflow-y: auto;
-      border: 1px solid #eee;
-      padding: 5px;
-      margin-top: 10px;
-    }
-
-    .request-item {
-      border-bottom: 1px dashed #ddd;
-      padding: 8px 0;
-      position: relative;
-    }
-
-    /* Position relative for delete button */
-    .request-item:last-child {
-      border-bottom: none;
-    }
-
-    .request-header-toggle,
-    .payload-toggle {
-      cursor: pointer;
-      color: blue;
-      text-decoration: underline;
-    }
-
-    .request-headers,
-    .payload-content {
-      margin-top: 5px;
-      padding-left: 15px;
-      font-size: 0.9em;
-      display: none;
-    }
-
-    .request-headers p {
-      margin: 2px 0;
-    }
-
-    .method-url {
-      font-weight: bold;
-    }
-
-    .payload-content {
-      white-space: pre-wrap;
-      word-break: break-all;
-      background-color: #f9f9f9;
-      padding: 5px;
-      border-radius: 3px;
-    }
-
-    .delete-button {
-      position: absolute;
-      top: 5px;
-      right: 5px;
-      background-color: #dc3545;
-      /* Kırmızı renk */
-      color: white;
-      border: none;
-      border-radius: 50%;
-      /* Yuvarlak buton */
-      width: 20px;
-      height: 20px;
-      font-size: 14px;
-      line-height: 1;
-      cursor: pointer;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 0;
-    }
-
-    .delete-button:hover {
-      background-color: #c82333;
-    }
-
-    .top-header {
-      display: flex;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-
-    .top-header img {
-      margin-right: 15px;
-      height: 50px;
-    }
-
-    .text-right {
-      text-align: right;
-    }
-  </style>
+  <link href="./node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
+  <link href="./popup.css" rel="stylesheet">
 </head>
 
-<body class="bg-gray-100 p-4 flex flex-col items-center">
-  <div class="flex items-center">
-    <div class="mb-6 flex flex-col items-center mr-3">
-      <img src="./logo.png" alt="Apifort API Recorder" class="logo">
-    </div>
-    <div class="mb-6 flex flex-col">
-      <h2 class="text-xl font-semibold mt-1 text-blue-700">APIFORT API Recorder</h2>
-      <p class="text-sm text-gray-60 text-right">v1.0</p>
-    </div>
-  </div>
+<body>
+  <div class="app-card">
+    <header class="app-header">
+      <div class="brand">
+        <img src="./logo.png" alt="Apifort API Recorder">
+        <div>
+          <div class="brand-title">APIFORT</div>
+          <div class="brand-sub">API Recorder, Favorite Hosts and Track Requests</div>
+        </div>
+        <span class="version-pill" id="versionPill">v1.0.0</span>
+      </div>
+      <div class="header-meta">
+        <div class="stat">
+          <div class="stat-value" id="requestCount">0</div>
+          <div class="stat-label">Requests</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="hostCount">0</div>
+          <div class="stat-label">Hosts</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="endpointCount">0</div>
+          <div class="stat-label">Endpoints</div>
+        </div>
+      </div>
+    </header>
 
-  <div class="flex w-full max-w-md">
-    <button id="exportSwaggerButton"
-      class="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
-      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
-        class="w-5 h-5 inline-block mr-2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l5.25 7.5M5.25 7.5l-1.5-1.5" />
-      </svg> -->
-      Export to Swagger JSON
-    </button>
-    <button id="exportButton"
-      class="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
-      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
-        class="w-5 h-5 inline-block mr-2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l5.25 7.5M5.25 7.5l-1.5-1.5" />
-      </svg> -->
-      Export to Postman
-    </button>
-    <button id="clearButton"
-      class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 rounded-md shadow-sm transition duration-200">
-      <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"
-        class="w-5 h-5 inline-block mr-2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-          d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.932 3.374h14.066c1.716 0 2.799-1.874 1.932-3.376l-4.536-8.25A2.153 2.153 0 0011.536 3.75H12.464a2.153 2.153 0 00-1.068.75L3.303 16.124z" />
-      </svg> -->
-      Clear Captured Requests
-    </button>
-  </div>
+    <section class="action-bar">
+      <button id="exportSwaggerButton" class="btn btn-primary">
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+        Swagger
+      </button>
+      <button id="exportButton" class="btn btn-primary">
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+        Postman
+      </button>
+      <button id="clearButton" class="btn btn-ghost">Clear</button>
+    </section>
 
-  <div id="requestsList" class="mt-6 w-full max-w-xl bg-white rounded-md shadow overflow-hidden">
-    <p class="text-gray-500 text-sm italic">No requests captured yet.</p>
+    <section class="requests">
+      <div class="requests-header is-stacked" id="hostHeader">
+        <div class="host-header-row">
+          <div class="host-header-actions">
+            <button class="filter-toggle" id="favoriteFilter" type="button" aria-pressed="false" title="Show favorites only">
+              <i class="fa-solid fa-star" aria-hidden="true"></i>
+              Favorites
+            </button>
+          </div>
+          <div class="host-header-actions">
+            <input class="host-search" id="hostSearch" type="search" placeholder="Search hosts" aria-label="Search hosts">
+          </div>
+        </div>
+        <div class="host-header-title">
+          <div class="requests-title">Captured Hosts</div>
+          <span class="info-tip" title="Only favorited hosts are tracked and included in exports.">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          </span>
+        </div>
+      </div>
+      <div id="hostList" class="requests-list"></div>
+
+      <div class="requests-header is-hidden" id="apiHeader">
+        <button class="back-button" id="backToHosts" type="button">
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          Hosts
+        </button>
+        <div class="requests-title" id="apiHeaderTitle">Host</div>
+        <input class="endpoint-search" id="endpointSearch" type="search" placeholder="Search endpoints" aria-label="Search endpoints">
+      </div>
+      <div id="apiList" class="requests-list is-hidden"></div>
+    </section>
   </div>
+  <div class="toast" id="toast" aria-live="polite"></div>
   <script src="./popup.js"></script>
 </body>
 
