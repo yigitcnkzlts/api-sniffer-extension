@@ -3,6 +3,7 @@ let favoriteHosts = new Set();
 let seenHosts = new Set();
 let requestIndexBySignature = new Map();
 let requestIndexByRequestId = new Map();
+let activeKafkaHosts = new Set();
 
 if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((error) => {
@@ -10,12 +11,16 @@ if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
   });
 }
 
-chrome.storage.local.get(["favoriteHosts", "seenHosts"], (data) => {
+chrome.storage.local.get(["favoriteHosts", "seenHosts", "activeKafkaHosts"], (data) => {
   if (Array.isArray(data.favoriteHosts)) {
     favoriteHosts = new Set(data.favoriteHosts);
   }
   if (Array.isArray(data.seenHosts)) {
     seenHosts = new Set(data.seenHosts);
+  }
+  if (Array.isArray(data.activeKafkaHosts)) {
+    activeKafkaHosts = new Set(data.activeKafkaHosts);
+    console.log('Loaded active Kafka hosts from storage in background:', Array.from(activeKafkaHosts));
   }
 });
 
@@ -34,6 +39,18 @@ function saveHostState() {
   chrome.storage.local.set({
     favoriteHosts: Array.from(favoriteHosts),
     seenHosts: Array.from(seenHosts)
+  });
+}
+
+function saveActiveKafkaHosts() {
+  chrome.storage.local.set({
+    activeKafkaHosts: Array.from(activeKafkaHosts)
+  }, () => {
+    if (chrome.runtime.lastError) {
+      console.error('Failed to save active Kafka hosts in background:', chrome.runtime.lastError);
+    } else {
+      console.log('Active Kafka hosts saved to storage in background:', Array.from(activeKafkaHosts));
+    }
   });
 }
 
@@ -81,6 +98,7 @@ function rebuildRequestIndexes() {
     }
   });
 }
+
 // Filtreleme için regex deseni ve dosya uzantıları listesi
 const EXCLUDED_EXTENSIONS = ['.css', '.js', '.json', '.svg', '.ico'];
 const EXCLUDED_PATH_SEGMENTS = ['/assets/', '/images/']; // URL içinde aranacak klasörler
@@ -89,7 +107,7 @@ const EXCLUDED_HOSTS = ['analytics.google.com', 'www.google-analytics.com'];
 // Yardımcı fonksiyon: Bir URL'nin dışlanması gerekip gerekmediğini kontrol eder
 function shouldExcludeUrl(url) {
   const urlLower = url.toLowerCase();
-
+  
   // Yeni eklenen: Google Analytics host kontrolü
   try {
     const urlObj = new URL(urlLower);
@@ -107,22 +125,96 @@ function shouldExcludeUrl(url) {
       return true;
     }
   }
+
   for (const segment of EXCLUDED_PATH_SEGMENTS) {
     if (urlLower.includes(segment)) {
       return true;
     }
   }
+
   return false;
 }
 
 // Yardımcı fonksiyon: Bir URL'nin zaten yakalanıp yakalanmadığını kontrol eder
+
+// Send request to Kafka backend
+function sendToKafkaBackend(request) {
+  chrome.storage.local.get(['settings'], (result) => {
+    if (!result.settings || !result.settings.kafka) {
+      // Kafka settings not configured, skip silently
+      return;
+    }
+
+    const kafkaSettings = result.settings.kafka;
+    const { backendUrl, clientId, brokers, topic, collectionId } = kafkaSettings;
+
+    // Validation: Check required fields
+    const missingFields = [];
+    if (!backendUrl) missingFields.push('backendUrl');
+    if (!clientId) missingFields.push('clientId');
+    if (!brokers || brokers.length === 0) missingFields.push('brokers');
+    if (!topic) missingFields.push('topic');
+
+    if (missingFields.length > 0) {
+      console.warn('Kafka settings incomplete. Missing fields:', missingFields.join(', '));
+      return;
+    }
+
+    // Prepare message for Kafka
+    const kafkaMessage = {
+      key: request.requestId,
+      value: JSON.stringify({
+        collectionId: collectionId || '',
+        topic: topic,
+        requestId: request.requestId,
+        url: request.url,
+        method: request.method,
+        headers: request.headers,
+        queryParams: request.queryParams,
+        postData: request.postData,
+        responseStatus: request.responseStatus || null,
+        responseHeaders: request.responseHeaders || [],
+        statusLine: request.statusLine || '',
+        error: request.error || null,
+        completedAt: request.completedAt || null,
+        fromCache: request.fromCache || false,
+        ip: request.ip || '',
+        timestamp: Date.now()
+      })
+    };
+
+    // Send to backend service
+    fetch(backendUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientId: kafkaSettings.clientId,
+        brokers: kafkaSettings.brokers,
+        topic: kafkaSettings.topic,
+        message: kafkaMessage
+      })
+    })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          console.log('Message sent to Kafka:', request.url);
+        } else {
+          console.error('Kafka send failed:', data.error);
+        }
+      })
+      .catch(err => {
+        console.error('Backend connection failed:', err.message);
+      });
+  });
+}
+
 chrome.webRequest.onBeforeRequest.addListener(
   function (details) {
     if (details.type === "xmlhttprequest" || details.type === "fetch" || details.type === "other") {
       if (shouldExcludeUrl(details.url)) {
-        // console.log("Excluded URL based on filter:", details.url);
         return;
       }
+
       const requestHost = getHostFromUrl(details.url);
       if (requestHost) {
         if (!seenHosts.has(requestHost)) {
@@ -136,6 +228,7 @@ chrome.webRequest.onBeforeRequest.addListener(
       } else {
         return;
       }
+
       const request = {
         requestId: details.requestId,
         url: details.url,
@@ -186,7 +279,12 @@ chrome.webRequest.onBeforeRequest.addListener(
       const newIndex = capturedRequests.length - 1;
       requestIndexBySignature.set(request.signature, newIndex);
       requestIndexByRequestId.set(details.requestId, newIndex);
-      // console.log("Request captured (onBeforeRequest):", request.method, request.url);
+      
+      // Send to Kafka if host is active
+      if (activeKafkaHosts.has(requestHost)) {
+        sendToKafkaBackend(request);
+      }
+      
       notifyRequestsUpdated();
     }
   }, // <--- 'function(details) { ... }' bloğunun kapanışı ve argüman ayracı
@@ -202,6 +300,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
       details.requestHeaders.forEach(header => {
         headersObj[header.name] = header.value;
       });
+
       const request = capturedRequests[requestIndex];
       const previousSignature = request.signature;
       request.headers = headersObj;
@@ -223,13 +322,29 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         }
         requestIndexBySignature.set(request.signature, requestIndex);
       }
-      // console.log("Headers captured for request (onBeforeSendHeaders):", details.requestId, headersObj);
-    } else {
-      // console.warn("Received headers for an uncaptured request:", details.requestId, details.url);
     }
   },
   { urls: ["<all_urls>"] },
   ["requestHeaders"]
+);
+
+// Response headers listener
+chrome.webRequest.onHeadersReceived.addListener(
+  function (details) {},
+  { urls: ["<all_urls>"] },
+  ["responseHeaders"]
+);
+
+// Request completed listener
+chrome.webRequest.onCompleted.addListener(
+  function (details) { },
+  { urls: ["<all_urls>"] }
+);
+
+// Request error listener
+chrome.webRequest.onErrorOccurred.addListener(
+  function (details) {},
+  { urls: ["<all_urls>"] }
 );
 
 // Postman'a aktarmak için verileri döndüren fonksiyon
@@ -238,9 +353,14 @@ function getCapturedRequests() {
 }
 
 // Popup'tan gelen mesajları dinleme (TEK BİR ADET OLMALI VE TÜM LOGİĞİ İÇERMELİ)
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   try {
-    if (message.action === "getHostData") {
+    if (message.action === "updateActiveKafkaHosts") {
+      activeKafkaHosts = new Set(message.hosts);
+      console.log('Active Kafka hosts updated:', Array.from(activeKafkaHosts));
+      // saveActiveKafkaHosts();
+      sendResponse({ success: true, hosts: Array.from(activeKafkaHosts) });
+    } else if (message.action === "getHostData") {
       const hostUnion = new Set([...seenHosts, ...favoriteHosts]);
       sendResponse({
         requests: getCapturedRequests(),
@@ -312,6 +432,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     console.error("Message handling failed:", error);
     sendResponse({ success: false, error: "Handler error" });
   }
+  return true; // Keep the message channel open for async responses
 });
-
-

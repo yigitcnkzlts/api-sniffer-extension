@@ -459,6 +459,37 @@ body {
   display: block;
 }
 
+.host-play-stop {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: #28a745;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.host-play-stop:hover {
+  background: #e8f5e9;
+}
+
+.host-play-stop[data-active="true"] {
+  color: #dc3545;
+}
+
+.host-play-stop[data-active="true"]:hover {
+  background: #ffecee;
+}
+
+.host-play-stop i {
+  font-size: 11px;
+  line-height: 1;
+}
+
 .host-delete {
   position: absolute;
   top: -8px;
@@ -804,4 +835,29 @@ body {
 .toast.is-visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+.settings-button {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--primary-dark);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.settings-button:hover {
+  background: #eef3ff;
+  border-color: rgba(23, 65, 255, 0.4);
+}
+
+.settings-button i {
+  font-size: 11px;
+  line-height: 1;
 }

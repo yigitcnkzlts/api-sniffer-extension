@@ -20,6 +20,44 @@ document.addEventListener('DOMContentLoaded', () => {
   let showFavoritesOnly = false;
   let hostSearchTerm = '';
   let endpointSearchTerm = '';
+  
+  // Kafka active hosts state
+  let activeKafkaHosts = new Set();
+
+  // Load activeKafkaHosts from storage on popup open
+  function loadActiveKafkaHosts() {
+    chrome.storage.local.get(['activeKafkaHosts'], (data) => {
+      if (Array.isArray(data.activeKafkaHosts)) {
+        activeKafkaHosts = new Set(data.activeKafkaHosts);
+        console.log('Loaded active Kafka hosts from storage:', Array.from(activeKafkaHosts));
+        
+        // Send to background.js to sync
+        chrome.runtime.sendMessage({
+          action: 'updateActiveKafkaHosts',
+          hosts: Array.from(activeKafkaHosts)
+        }, (response) => {
+          if (chrome.runtime.lastError) {
+            console.error('Failed to sync active hosts to background:', chrome.runtime.lastError);
+          } else {
+            console.log('Active hosts synced to background:', response);
+          }
+        });
+      }
+    });
+  }
+
+  // Save activeKafkaHosts to storage
+  function saveActiveKafkaHosts() {
+    chrome.storage.local.set({
+      activeKafkaHosts: Array.from(activeKafkaHosts)
+    }, () => {
+      if (chrome.runtime.lastError) {
+        console.error('Failed to save active Kafka hosts:', chrome.runtime.lastError);
+      } else {
+        console.log('Active Kafka hosts saved to storage:', Array.from(activeKafkaHosts));
+      }
+    });
+  }
 
   function updateStats(requests, favoriteHosts) {
     const hostSet = new Set();
@@ -660,6 +698,51 @@ document.addEventListener('DOMContentLoaded', () => {
         const hostActions = document.createElement('div');
         hostActions.className = 'host-actions';
 
+        // Play/Stop button for Kafka
+        const playStopButton = document.createElement('button');
+        playStopButton.type = 'button';
+        playStopButton.className = 'host-play-stop';
+        const isActive = activeKafkaHosts.has(host);
+        playStopButton.title = isActive ? 'Stop sending to Kafka' : 'Start sending to Kafka';
+        playStopButton.setAttribute('aria-label', playStopButton.title);
+        playStopButton.innerHTML = isActive 
+          ? '<i class="fa-solid fa-stop" aria-hidden="true"></i>'
+          : '<i class="fa-solid fa-play" aria-hidden="true"></i>';
+        playStopButton.dataset.active = isActive;
+        playStopButton.addEventListener('click', (event) => {
+          event.stopPropagation();
+          const currentlyActive = activeKafkaHosts.has(host);
+          if (currentlyActive) {
+            activeKafkaHosts.delete(host);
+            console.log(`Stopped sending for host: ${host}`);
+            playStopButton.innerHTML = '<i class="fa-solid fa-play" aria-hidden="true"></i>';
+            playStopButton.title = 'Start sending to Kafka';
+            playStopButton.setAttribute('aria-label', playStopButton.title);
+            playStopButton.dataset.active = 'false';
+          } else {
+            activeKafkaHosts.add(host);
+            console.log(`Started sending for host: ${host}`);
+            playStopButton.innerHTML = '<i class="fa-solid fa-stop" aria-hidden="true"></i>';
+            playStopButton.title = 'Stop sending to Kafka';
+            playStopButton.setAttribute('aria-label', playStopButton.title);
+            playStopButton.dataset.active = 'true';
+          }
+          
+          // Save to storage
+          saveActiveKafkaHosts();
+          
+          // Send updated active hosts to background
+          chrome.runtime.sendMessage({
+            action: 'updateActiveKafkaHosts',
+            hosts: Array.from(activeKafkaHosts)
+          }, (response) => {
+            console.log('Background response:', response);
+            if (chrome.runtime.lastError) {
+              console.error('Runtime message error:', chrome.runtime.lastError);
+            }
+          });
+        });
+
         const postmanButton = document.createElement('button');
         postmanButton.type = 'button';
         postmanButton.className = 'host-export';
@@ -686,6 +769,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hostCount.className = 'host-count';
         hostCount.textContent = count;
 
+        hostActions.appendChild(playStopButton);
         hostActions.appendChild(postmanButton);
         hostActions.appendChild(swaggerButton);
         hostActions.appendChild(hostCount);
@@ -1143,5 +1227,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   loadVersion();
+  loadActiveKafkaHosts();
   displayRequests();
 });

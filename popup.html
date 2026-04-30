@@ -7,6 +7,16 @@
   <link href="./output.css" rel="stylesheet">
   <link href="./node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
   <link href="./popup.css" rel="stylesheet">
+  <style>
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
 </head>
 
 <body>
@@ -56,6 +66,10 @@
               <i class="fa-solid fa-star" aria-hidden="true"></i>
               Favorites
             </button>
+            <button class="settings-button" id="settingsButton" type="button">
+              <i class="fa-solid fa-gear" aria-hidden="true"></i>
+              Settings
+            </button>
           </div>
           <div class="host-header-actions">
             <input class="host-search" id="hostSearch" type="search" placeholder="Search hosts" aria-label="Search hosts">
@@ -82,7 +96,9 @@
     </section>
   </div>
   <div class="toast" id="toast" aria-live="polite"></div>
+  
   <script src="./popup.js"></script>
+  <script src="./settings.js"></script>
 </body>
 
 </html>
