@@ -42,18 +42,6 @@ function saveHostState() {
   });
 }
 
-function saveActiveKafkaHosts() {
-  chrome.storage.local.set({
-    activeKafkaHosts: Array.from(activeKafkaHosts)
-  }, () => {
-    if (chrome.runtime.lastError) {
-      console.error('Failed to save active Kafka hosts in background:', chrome.runtime.lastError);
-    } else {
-      console.log('Active Kafka hosts saved to storage in background:', Array.from(activeKafkaHosts));
-    }
-  });
-}
-
 function getHostFromUrl(url) {
   try {
     return new URL(url).host;
@@ -279,12 +267,6 @@ chrome.webRequest.onBeforeRequest.addListener(
       const newIndex = capturedRequests.length - 1;
       requestIndexBySignature.set(request.signature, newIndex);
       requestIndexByRequestId.set(details.requestId, newIndex);
-      
-      // Send to Kafka if host is active
-      if (activeKafkaHosts.has(requestHost)) {
-        sendToKafkaBackend(request);
-      }
-      
       notifyRequestsUpdated();
     }
   }, // <--- 'function(details) { ... }' bloğunun kapanışı ve argüman ayracı
@@ -358,7 +340,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.action === "updateActiveKafkaHosts") {
       activeKafkaHosts = new Set(message.hosts);
       console.log('Active Kafka hosts updated:', Array.from(activeKafkaHosts));
-      // saveActiveKafkaHosts();
       sendResponse({ success: true, hosts: Array.from(activeKafkaHosts) });
     } else if (message.action === "getHostData") {
       const hostUnion = new Set([...seenHosts, ...favoriteHosts]);
