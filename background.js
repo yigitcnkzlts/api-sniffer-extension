@@ -125,11 +125,11 @@ function shouldExcludeUrl(url) {
 
 // Yardımcı fonksiyon: Bir URL'nin zaten yakalanıp yakalanmadığını kontrol eder
 
-// Send request to Kafka backend
-function sendToKafkaBackend(request) {
+// Prepare Kafka message (does not send, only prepares the message format)
+function prepareKafkaMessage(request) {
   chrome.storage.local.get(['settings'], (result) => {
     if (!result.settings || !result.settings.kafka) {
-      // Kafka settings not configured, skip silently
+      console.log('[Kafka] Settings not configured, skipping message preparation');
       return;
     }
 
@@ -144,55 +144,79 @@ function sendToKafkaBackend(request) {
     if (!topic) missingFields.push('topic');
 
     if (missingFields.length > 0) {
-      console.warn('Kafka settings incomplete. Missing fields:', missingFields.join(', '));
+      console.warn('[Kafka] Settings incomplete. Missing fields:', missingFields.join(', '));
       return;
     }
 
-    // Prepare message for Kafka
+    // Prepare message for Kafka (complete format with all captured fields)
     const kafkaMessage = {
       key: request.requestId,
-      value: JSON.stringify({
+      value: {
+        // Metadata
         collectionId: collectionId || '',
         topic: topic,
         requestId: request.requestId,
+        timestamp: Date.now(),
+        
+        // Request data
         url: request.url,
         method: request.method,
-        headers: request.headers,
-        queryParams: request.queryParams,
-        postData: request.postData,
+        headers: request.headers || {},
+        queryParams: request.queryParams || {},
+        postData: request.postData || null,
+        
+        // Response data
         responseStatus: request.responseStatus || null,
-        responseHeaders: request.responseHeaders || [],
+        responseHeaders: request.responseHeaders || {},
         statusLine: request.statusLine || '',
+        
+        // Additional info
         error: request.error || null,
         completedAt: request.completedAt || null,
         fromCache: request.fromCache || false,
-        ip: request.ip || '',
-        timestamp: Date.now()
-      })
+        ip: request.ip || ''
+      }
     };
 
-    // Send to backend service
+    // Store prepared message in request object for debugging
+    request.kafkaMessagePrepared = kafkaMessage;
+
+    // Log the prepared message (for debugging)
+    console.log('[Kafka] Message prepared for:', request.url);
+    console.log('[Kafka] Message format:', {
+      key: kafkaMessage.key,
+      valueFields: Object.keys(kafkaMessage.value),
+      backendUrl: backendUrl,
+      clientId: clientId,
+      brokers: brokers,
+      topic: topic
+    });
+    console.log('[Kafka] Full message value:', kafkaMessage.value);
+
+    // TODO: In the future, uncomment below to actually send to backend
+    /*
     fetch(backendUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        clientId: kafkaSettings.clientId,
-        brokers: kafkaSettings.brokers,
-        topic: kafkaSettings.topic,
+        clientId: clientId,
+        brokers: brokers,
+        topic: topic,
         message: kafkaMessage
       })
     })
       .then(response => response.json())
       .then(data => {
         if (data.success) {
-          console.log('Message sent to Kafka:', request.url);
+          console.log('[Kafka] Message sent successfully:', request.url);
         } else {
-          console.error('Kafka send failed:', data.error);
+          console.error('[Kafka] Send failed:', data.error);
         }
       })
       .catch(err => {
-        console.error('Backend connection failed:', err.message);
+        console.error('[Kafka] Backend connection failed:', err.message);
       });
+    */
   });
 }
 
@@ -312,20 +336,73 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
 
 // Response headers listener
 chrome.webRequest.onHeadersReceived.addListener(
-  function (details) {},
+  function (details) {
+    const requestIndex = requestIndexByRequestId.get(details.requestId);
+    if (requestIndex !== undefined) {
+      const request = capturedRequests[requestIndex];
+      
+      // Capture response headers
+      const responseHeadersObj = {};
+      if (details.responseHeaders) {
+        details.responseHeaders.forEach(header => {
+          responseHeadersObj[header.name] = header.value;
+        });
+      }
+      request.responseHeaders = responseHeadersObj;
+      
+      // Capture response status
+      request.responseStatus = details.statusCode;
+      request.statusLine = details.statusLine || `${details.statusCode}`;
+      
+      // Capture fromCache and IP
+      request.fromCache = details.fromCache || false;
+      request.ip = details.ip || '';
+    }
+  },
   { urls: ["<all_urls>"] },
   ["responseHeaders"]
 );
 
 // Request completed listener
 chrome.webRequest.onCompleted.addListener(
-  function (details) { },
+  function (details) {
+    const requestIndex = requestIndexByRequestId.get(details.requestId);
+    if (requestIndex !== undefined) {
+      const request = capturedRequests[requestIndex];
+      
+      // Set completion timestamp
+      request.completedAt = Date.now();
+      
+      // Check if this host is active for Kafka
+      const requestHost = getHostFromUrl(request.url);
+      if (requestHost && activeKafkaHosts.has(requestHost)) {
+        // Prepare Kafka message (does not send yet)
+        prepareKafkaMessage(request);
+      }
+    }
+  },
   { urls: ["<all_urls>"] }
 );
 
 // Request error listener
 chrome.webRequest.onErrorOccurred.addListener(
-  function (details) {},
+  function (details) {
+    const requestIndex = requestIndexByRequestId.get(details.requestId);
+    if (requestIndex !== undefined) {
+      const request = capturedRequests[requestIndex];
+      
+      // Capture error information
+      request.error = details.error || 'Unknown error';
+      request.completedAt = Date.now();
+      
+      // Check if this host is active for Kafka
+      const requestHost = getHostFromUrl(request.url);
+      if (requestHost && activeKafkaHosts.has(requestHost)) {
+        // Prepare Kafka message even for errors (does not send yet)
+        prepareKafkaMessage(request);
+      }
+    }
+  },
   { urls: ["<all_urls>"] }
 );
 
